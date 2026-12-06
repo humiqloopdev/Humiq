@@ -27,6 +27,17 @@ export interface AiQuestion {
   isRequired: boolean;
 }
 
+/** Which proctoring features run when anti-cheating is on. Snapshots are taken at 1 min, then every N minutes. */
+export interface ProctoringConfig {
+  ip: boolean;
+  web: boolean;
+  speed: boolean;
+  video: boolean;
+  /** Session proctoring: face-presence monitoring with evidence screenshots when the candidate leaves the frame. */
+  session?: boolean;
+  snapshotIntervalMinutes: number;
+}
+
 export interface AiInterview {
   id: string;
   title: string;
@@ -46,6 +57,10 @@ export interface AiInterview {
   voiceEnabled: boolean;
   videoEnabled: boolean;
   antiCheatingEnabled: boolean;
+  /** True when the interview starts with the prompt-engineering block. */
+  promptEngineeringEnabled?: boolean;
+  /** Null on interviews created before proctoring options existed: those only log tab, focus and paste events. */
+  proctoringConfig?: ProctoringConfig | null;
   /** Skills a candidate needs; used to match the interview to candidates' profiles. */
   requiredSkills?: string[];
   experienceLevel?: string | null;
@@ -234,6 +249,84 @@ export const setCurrentQuestion = (id: string, questionId: string) => data(http.
 export const completeSession = (id: string) => data(http.post(`${P}/sessions/${id}/complete`));
 export const reportViolation = (id: string, violation: { type: string; timestamp: number; detail?: string }) =>
   data(http.post(`${P}/sessions/${id}/anti-cheating`, violation));
+
+/* ── Proctoring ─────────────────────────────────────────────── */
+export type ProctoringEventType =
+  | 'TAB_HIDDEN' | 'TAB_VISIBLE' | 'FOCUS_LOST' | 'FOCUS_GAINED' | 'NETWORK_OFFLINE' | 'NETWORK_ONLINE' | 'SPEED' | 'CAMERA' | 'CONSENT'
+  | 'AWAY_START' | 'AWAY_END' | 'PRESENCE' | 'SCREEN';
+export interface ProctoringEvent { type: ProctoringEventType; at: number; data?: Record<string, unknown> }
+
+export const postProctoringEvents = (id: string, events: ProctoringEvent[], keepalive = false) =>
+  keepalive
+    ? fetch(`${http.defaults.baseURL}${P}/sessions/${id}/proctoring/events`, {
+        method: 'POST', credentials: 'include', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ events }),
+      })
+    : data<{ accepted: number }>(http.post(`${P}/sessions/${id}/proctoring/events`, { events }));
+
+export const uploadProctoringSnapshot = (id: string, blob: Blob, elapsedSec: number, evidence?: { awayId: string; source: 'CAMERA' | 'SCREEN' }) => {
+  const form = new FormData();
+  form.append('file', blob, 'snapshot.jpg');
+  form.append('elapsedSec', String(elapsedSec));
+  if (evidence) { form.append('kind', 'away'); form.append('awayId', evidence.awayId); form.append('source', evidence.source); }
+  return data<{ id: string }>(http.post(`${P}/sessions/${id}/proctoring/snapshots`, form, { headers: { 'Content-Type': 'multipart/form-data' } }));
+};
+
+/** Downloads a fixed-size payload and times it, so the reported speed is a real measurement. */
+export async function measureSpeed(): Promise<{ kbps: number; bytes: number; ms: number }> {
+  const t0 = performance.now();
+  const res = await fetch(`${http.defaults.baseURL}${P}/speedtest?t=${Date.now()}`, { cache: 'no-store' });
+  if (!res.ok) throw new Error('speed test failed');
+  const bytes = (await res.arrayBuffer()).byteLength;
+  const ms = Math.max(1, Math.round(performance.now() - t0));
+  return { kbps: Math.round(((bytes / 1024) / (ms / 1000)) * 10) / 10, bytes, ms };
+}
+
+export type ProctoringStatus = 'NO_ACTIVITY' | 'ACTIVITY_DETECTED' | 'REVIEW_RECOMMENDED' | 'UNAVAILABLE';
+export type SessionProctoringStatus = 'NO_UNUSUAL_ACTIVITY' | 'MOVED_AWAY' | 'RETURNED' | 'CAMERA_UNAVAILABLE' | 'UNAVAILABLE';
+export interface AwayEpisode {
+  id: string;
+  reason: 'NO_FACE' | 'HEAD_TURNED' | string;
+  startAt: string;
+  endAt: string | null;
+  durationMs: number | null;
+  /** No return was recorded (page closed while away, or the session ended). */
+  open: boolean;
+  shots: { id: string; at: string; elapsedSec: number | null; source: 'CAMERA' | 'SCREEN' }[];
+}
+export interface ProctoringReport {
+  enabled: boolean;
+  config: ProctoringConfig;
+  status: ProctoringStatus;
+  summary: {
+    tabSwitches: number; focusLosses: number; timeOutsideMs: number; ipChanges: number; networkInterruptions: number;
+    snapshots: number; monitoringEvents: number; pastes: number; cameraProblems: number;
+  };
+  ips: { no: number; ip: string; location: string | null; at: string }[];
+  speeds: { no: number; kbps: number; at: string }[];
+  snapshots: { id: string; at: string; elapsedSec: number | null }[];
+  camera: { status: string; at: string }[];
+  session: {
+    enabled: boolean;
+    status: SessionProctoringStatus;
+    totalAwayEvents: number;
+    totalAwayMs: number;
+    lowLight: boolean;
+    screenSharing: 'GRANTED' | 'DENIED' | 'NOT_SHARED';
+    episodes: AwayEpisode[];
+  };
+}
+export interface BenchmarkScore { candidate: number | null; company: number | null; companySample: number; platform: number | null; platformSample: number }
+export interface BenchmarkCriterion { name: string; candidate: number; company: number | null; companySample: number; platform: number | null; platformSample: number }
+export interface Benchmark {
+  hasReport: boolean;
+  thresholds: { company: number; platform: number };
+  core: { criteria: BenchmarkCriterion[]; overall: BenchmarkScore };
+  promptEngineering: BenchmarkScore | null;
+}
+export const getSessionBenchmark = (sessionId: string) => data<Benchmark>(http.get(`${E}/sessions/${sessionId}/benchmark`));
+export const getProctoringReport = (sessionId: string) => data<ProctoringReport>(http.get(`${E}/sessions/${sessionId}/proctoring`));
+export const getProctoringSnapshot = async (sessionId: string, eventId: string) =>
+  (await http.get<Blob>(`${E}/sessions/${sessionId}/proctoring/snapshots/${eventId}`, { responseType: 'blob' })).data;
 
 /* ── AI generator ───────────────────────────────────────────── */
 export interface GeneratedQuestion {

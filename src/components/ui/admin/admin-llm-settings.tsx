@@ -1,8 +1,9 @@
 // src/components/ui/admin/admin-llm-settings.tsx
-import { Alert, Badge, Card, LoadingState, ProgressBar } from '@/components/ui/common';
+import { Alert, Card, LoadingState, ProgressBar } from '@/components/ui/common';
 import { AdminShell } from '@/components/ui/layout';
 import { useLlmSettings, useSaveLlm, useTokenUsage, type LlmSettings } from '@/api/admin/useAdminQueries';
 import { NumField, Row, SaveBar, TextField, useDraft } from './admin-fields';
+import { EmployerUsageTable, LlmApiKeyCard } from './admin-llm-key';
 
 export function AdminLlmSettings() {
   const { data, isLoading, isError } = useLlmSettings();
@@ -32,28 +33,26 @@ export function AdminLlmSettings() {
                 value={form.systemPrompt} onChange={(e) => set('systemPrompt', e.target.value)} />
             </div>
             <SaveBar onSave={() => save.mutate({ ...form })} saving={save.isPending} dirty={dirty} error={save.error} saved={save.isSuccess} />
-            <p className="text-xs text-gray-400 mt-3">These are saved for when AI scoring is switched on. Nothing calls the model yet.</p>
           </Card>
         )}
-        <Card>
-          <h3 className="font-display font-bold text-navy mb-4">Usage this month</h3>
-          {usage && (
-            <>
-              <div className="flex items-center gap-2 mb-4">
-                <span className="text-sm text-gray-500">API key</span>
-                <Badge v={usage.apiKeyConfigured ? 'green' : 'amber'}>{usage.apiKeyConfigured ? 'Configured on the server' : 'Not configured'}</Badge>
-              </div>
-              <ProgressBar label={`${usage.usedThisMonth.toLocaleString()} of ${usage.budget.toLocaleString()} tokens`} value={Math.min(usage.percentUsed, 100)} max={100} showVal />
-              <p className="text-xs text-gray-400 mt-2 mb-5">{usage.calls} calls so far</p>
-              <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">By purpose</h4>
-              {usage.byPurpose.length === 0 && <p className="text-sm text-gray-400">No usage recorded yet.</p>}
-              {usage.byPurpose.map((p) => (
-                <div key={p.purpose} className="flex justify-between py-1.5 text-sm"><span className="text-gray-600">{p.purpose.replaceAll('_', ' ')}</span><b className="text-navy">{p.tokens.toLocaleString()}</b></div>
-              ))}
-              <p className="text-xs text-gray-400 mt-4">The API key is set in the server's environment (GEMINI_API_KEY), so it cannot be rotated from here.</p>
-            </>
-          )}
-        </Card>
+        <div className="space-y-6">
+          {usage && <LlmApiKeyCard status={usage.apiKey} />}
+          <Card>
+            <h3 className="font-display font-bold text-navy mb-4">Usage this month</h3>
+            {usage && (
+              <>
+                <ProgressBar label={`${usage.usedThisMonth.toLocaleString()} of ${usage.budget.toLocaleString()} tokens`} value={Math.min(usage.percentUsed, 100)} max={100} showVal />
+                <p className="text-xs text-gray-400 mt-2 mb-5">{usage.calls} calls so far</p>
+                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">By purpose</h4>
+                {usage.byPurpose.length === 0 && <p className="text-sm text-gray-400">No usage recorded yet.</p>}
+                {usage.byPurpose.map((p) => (
+                  <div key={p.purpose} className="flex justify-between py-1.5 text-sm"><span className="text-gray-600">{p.purpose.replaceAll('_', ' ')}</span><b className="text-navy">{p.tokens.toLocaleString()}</b></div>
+                ))}
+                <EmployerUsageTable rows={usage.byEmployer} month={usage.month} />
+              </>
+            )}
+          </Card>
+        </div>
       </div>
     </AdminShell>
   );

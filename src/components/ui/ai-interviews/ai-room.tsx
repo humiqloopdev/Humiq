@@ -12,6 +12,8 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { toast } from '@/store/toastStore';
 import { AiVoiceRoom } from './ai-voice-room';
+import { useProctoring, type CameraState, type PresenceState, type ScreenState } from '@/hooks/use-proctoring';
+import type { ProctoringConfig } from '@/api/aiInterviews/aiInterviewsApi';
 import { InterviewIntro } from '@/components/ui/candidate/interview-intro';
 import { CodeBlock } from './code-editor';
 import { CodeWorkspace, defaultStarter, newSnippet, type Snippet } from './code-workspace';
@@ -21,6 +23,37 @@ const Page = ({ children }: { children: React.ReactNode }) => (
 );
 
 /* ── Join ───────────────────────────────────────────────────── */
+/** Interviews saved before proctoring options existed only log tab, focus and paste events. */
+const effectiveProctoring = (c: ProctoringConfig | null | undefined): ProctoringConfig =>
+  c ?? { ip: false, web: true, speed: false, video: false, session: false, snapshotIntervalMinutes: 2 };
+
+function ProctorBadge({ camera, video, presence, screen, canShare, onShare }: {
+  camera: CameraState; video: boolean; presence: PresenceState; screen: ScreenState; canShare: boolean; onShare: () => void;
+}) {
+  const note =
+    !video ? 'Monitored' :
+    camera === 'denied' ? 'Monitored · camera blocked' :
+    camera === 'unavailable' ? 'Monitored · camera unavailable' :
+    presence === 'low-light' ? 'Monitored · low light, face check paused' :
+    presence === 'unavailable' ? 'Monitored · face check unavailable' :
+    camera === 'on' ? 'Monitored · camera on' : 'Monitored';
+  const warn = camera === 'denied' || camera === 'unavailable' || presence === 'low-light' || presence === 'unavailable';
+  return (
+    <div role="status" aria-label="Proctoring active" data-testid="proctor-badge" className="fixed bottom-3 left-3 z-40 flex flex-col items-start gap-1.5">
+      <div className="inline-flex items-center gap-1.5 rounded-full bg-navy/90 px-3 py-1.5 text-[11px] font-medium text-white shadow-lg">
+        <span className={`h-2 w-2 rounded-full ${warn ? 'bg-amber' : 'bg-green'}`} />{note}
+      </div>
+      {canShare && screen !== 'on' && (
+        <button type="button" onClick={onShare}
+          className="rounded-full bg-white px-3 py-1.5 text-[11px] font-semibold text-navy shadow-lg ring-1 ring-gray-200 hover:bg-gray-50">
+          {screen === 'denied' ? 'Screen sharing declined · try again' : 'Share screen (optional)'}
+        </button>
+      )}
+      {canShare && screen === 'on' && <div className="rounded-full bg-white px-3 py-1.5 text-[11px] font-medium text-gray-700 shadow-lg ring-1 ring-gray-200">Screen shared</div>}
+    </div>
+  );
+}
+
 export function AiJoin({ slug, token }: { slug?: string; token?: string }) {
   const navigate = useNavigate();
   const info = useQuery({
@@ -173,22 +206,16 @@ export function AiRoom({ sessionId, preview }: { sessionId: string; preview?: bo
     if (session && current && !done) void setCurrentQuestion(sessionId, current.id).catch(() => undefined);
   }, [qIndex]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Anti-cheating monitoring.
+  // Anti-cheating monitoring. Starts only after the candidate has read and agreed to the briefing.
+  const proctored = !!session?.interview.antiCheatingEnabled && !done && !preview && introDone;
+  const { camera, screen, presence, shareScreen } = useProctoring({ sessionId, enabled: proctored, config: session ? effectiveProctoring(session.interview.proctoringConfig) : null });
   useEffect(() => {
-    if (!session?.interview.antiCheatingEnabled || done || preview) return;
-    const log = (type: string, detail?: string) => void reportViolation(sessionId, { type, timestamp: Date.now(), detail }).catch(() => undefined);
-    const onVis = () => document.hidden && log('tab_switch');
-    const onBlur = () => log('focus_lost');
-    const onPaste = () => log('paste');
-    document.addEventListener('visibilitychange', onVis);
-    window.addEventListener('blur', onBlur);
+    // Pasting from outside the page is still logged through the original anti-cheating log.
+    if (!proctored) return;
+    const onPaste = () => void reportViolation(sessionId, { type: 'paste', timestamp: Date.now() }).catch(() => undefined);
     document.addEventListener('paste', onPaste);
-    return () => {
-      document.removeEventListener('visibilitychange', onVis);
-      window.removeEventListener('blur', onBlur);
-      document.removeEventListener('paste', onPaste);
-    };
-  }, [session, done, sessionId, preview]);
+    return () => document.removeEventListener('paste', onPaste);
+  }, [proctored, sessionId]);
 
   const send = async (text: string, manual = false) => {
     const content = text.trim();
@@ -263,6 +290,7 @@ export function AiRoom({ sessionId, preview }: { sessionId: string; preview?: bo
           description={session.interview.description ?? undefined}
           questionCount={questions.length}
           minutes={session.interview.timeLimitMinutes ?? Math.max(1, questions.length * 4)}
+          proctoring={session.interview.antiCheatingEnabled ? effectiveProctoring(session.interview.proctoringConfig) : null}
           onNext={() => setIntroDone(true)}
         />
       </div>
@@ -290,10 +318,12 @@ export function AiRoom({ sessionId, preview }: { sessionId: string; preview?: bo
     );
   }
 
-  if (mode === 'voice') return <AiVoiceRoom session={session} preview={preview} onDone={() => setDone(true)} />;
+  const badge = proctored ? <ProctorBadge camera={camera} video={!!session.interview.proctoringConfig?.video || !!session.interview.proctoringConfig?.session} presence={presence} screen={screen} canShare={!!session.interview.proctoringConfig?.session} onShare={shareScreen} /> : null;
+  if (mode === 'voice') return <>{badge}<AiVoiceRoom session={session} preview={preview} onDone={() => setDone(true)} /></>;
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
+      {badge}
       <header className="bg-white border-b border-gray-100 px-4 py-3 flex items-center justify-between">
         <div className="min-w-0">
           <div className="font-display font-bold text-navy truncate">{session.interview.title}</div>

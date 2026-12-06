@@ -4,6 +4,7 @@ import { Check } from 'lucide-react';
 import { Btn, Card } from '@/components/ui/common';
 import { InterviewChecklist } from './interview-checklist';
 import { cn } from '@/lib/utils';
+import type { ProctoringConfig } from '@/api/aiInterviews/aiInterviewsApi';
 
 const STEPS = ['Interview Info', 'Checklist', 'Start'];
 
@@ -23,11 +24,19 @@ interface InterviewIntroProps {
   description?: string;
   questionCount: number;
   minutes: number;
+  /** What this interview records, when anti-cheating is on. Shown so the candidate agrees to it knowingly. */
+  proctoring?: ProctoringConfig | null;
   onNext: () => void;
 }
 
-export function InterviewIntro({ title = 'AI Interview Assessment', userName, description, questionCount, minutes, onNext }: InterviewIntroProps) {
+export function InterviewIntro({ title = 'AI Interview Assessment', userName, description, questionCount, minutes, proctoring, onNext }: InterviewIntroProps) {
   const [agreed, setAgreed] = useState(false);
+  const monitored = proctoring
+    ? [proctoring.ip && 'your IP address and approximate location', proctoring.web && 'tab and window activity', proctoring.speed && 'your connection speed', proctoring.video && `webcam snapshots about every ${proctoring.snapshotIntervalMinutes} minute${proctoring.snapshotIntervalMinutes === 1 ? '' : 's'}`, proctoring.session && 'whether you stay in front of the camera, with a screenshot if you leave the frame (face detection runs in your browser; no video is streamed)'].filter(Boolean)
+    : [];
+  const notices = monitored.length
+    ? [...NOTICES, { lead: 'Proctoring:', text: `This interview records ${monitored.join(', ')}. Only the hiring team can see this, and it is deleted after the retention period. Allow camera access when asked; if it is unavailable the interview continues and this is noted.` }]
+    : NOTICES;
   const [current, setCurrent] = useState(0); // 0 = info, 1 = checklist; the "Start" step hands over to the interview
 
   return (
@@ -71,7 +80,7 @@ export function InterviewIntro({ title = 'AI Interview Assessment', userName, de
           To ensure fairness, the following integrity measures will be actively enforced throughout this session.
         </p>
         <ol className="space-y-2 text-sm text-gray-600">
-          {NOTICES.map((n, i) => (
+          {notices.map((n, i) => (
             <li key={n.text}>{i + 1}. {n.lead && <b className="text-navy">{n.lead} </b>}{n.text}</li>
           ))}
         </ol>

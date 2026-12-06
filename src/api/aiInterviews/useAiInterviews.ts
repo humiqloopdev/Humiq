@@ -15,7 +15,11 @@ export const useAiCandidates = (interviewId?: string) =>
   useQuery({ queryKey: key('candidates', interviewId ?? 'all'), queryFn: () => (interviewId ? Api.listCandidates(interviewId) : Api.listAllCandidates()) });
 export const useAiSessions = (params?: { interviewId?: string; status?: string }) =>
   useQuery({ queryKey: key('sessions', params), queryFn: () => Api.listSessions(params) });
-export const useAiSession = (id?: string) => useQuery({ queryKey: key('session', id), queryFn: () => Api.getSession(id!), enabled: !!id });
+export const useSessionBenchmark = (sessionId?: string) =>
+  useQuery({ queryKey: key('benchmark', sessionId), queryFn: () => Api.getSessionBenchmark(sessionId!), enabled: !!sessionId, retry: false });
+export const useProctoringReport = (sessionId?: string) =>
+  useQuery({ queryKey: key('proctoring', sessionId), queryFn: () => Api.getProctoringReport(sessionId!), enabled: !!sessionId });
+export const useAiSession =(id?: string) => useQuery({ queryKey: key('session', id), queryFn: () => Api.getSession(id!), enabled: !!id });
 
 /** Any change refreshes every AI-interviews query (dashboard counts depend on all of them). */
 function useAiMutation<TArg, TRes = unknown>(fn: (arg: TArg) => Promise<TRes>) {

@@ -13,6 +13,8 @@ import type { BadgeVariant } from '@/types';
 import { apiErrorMessage, useAiSession, useSummarizeSession } from '@/api/aiInterviews/useAiInterviews';
 import { fmtDuration, overallScore, STATUS_BADGE } from './ai-bits';
 import { CodeBlock } from './code-editor';
+import { ProctoringReportSection } from './proctoring-report';
+import { BenchmarkSection } from './benchmark-section';
 
 const scoreColor = (s: number) => (s >= 7 ? 'text-green' : s >= 5 ? 'text-amber' : 'text-red-600');
 const scoreFill = (s: number) => (s >= 7 ? 'bg-green' : s >= 5 ? 'bg-amber' : 'bg-red-500');
@@ -275,6 +277,10 @@ export function AiSessionReport({ sessionId }: { sessionId: string }) {
             </div>
           </Section>
         )}
+
+        <BenchmarkSection sessionId={s.id} />
+
+        <ProctoringReportSection sessionId={s.id} />
 
         {violations.length > 0 && (
           <Section icon={<ShieldAlert size={18} className="text-amber" />} title="Integrity log" chip={`${violations.length}`}>

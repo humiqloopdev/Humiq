@@ -166,11 +166,32 @@ describe('FlowShowcase (employer and candidate sequences)', () => {
     expect(screen.getByText('Step 7 of 7')).toBeInTheDocument();
   });
 
-  it('every step shows a screenshot with descriptive alt text', () => {
+  it('shows the road from START to FINISH with one milestone per step', () => {
     render(<FlowShowcase />);
+    expect(screen.getByText('START')).toBeInTheDocument();
+    expect(screen.getByText('FINISH')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Step \d/ })).toHaveLength(EMPLOYER_STEPS.length);
+    expect(screen.getByTestId('roadmap-rider')).toBeInTheDocument();
+  });
+
+  it('every step can show its screenshot, with descriptive alt text, only when asked', async () => {
+    render(<FlowShowcase />);
+    expect(screen.queryAllByRole('img')).toHaveLength(0);
+    const toggles = screen.getAllByRole('button', { name: /preview this screen/i });
+    expect(toggles).toHaveLength(EMPLOYER_STEPS.length);
+    for (const t of toggles) await userEvent.click(t);
     const imgs = screen.getAllByRole('img');
     expect(imgs).toHaveLength(EMPLOYER_STEPS.length);
     imgs.forEach((img) => { expect(img.getAttribute('alt')).toMatch(/.{12,}/); expect(img.getAttribute('src')).toMatch(/^\/landing\/emp-/); expect(img).toHaveAttribute('loading', 'lazy'); });
+  });
+
+  it('a preview can be hidden again', async () => {
+    render(<FlowShowcase />);
+    const [first] = screen.getAllByRole('button', { name: /preview this screen/i });
+    await userEvent.click(first);
+    expect(screen.getByRole('button', { name: /hide preview/i })).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(screen.getByRole('button', { name: /hide preview/i }));
+    expect(screen.queryAllByRole('img')).toHaveLength(0);
   });
 
   it('switches to the candidate journey', async () => {
@@ -179,6 +200,9 @@ describe('FlowShowcase (employer and candidate sequences)', () => {
     const titles = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
     expect(titles).toEqual(CANDIDATE_STEPS.map((s) => s.title));
     expect(screen.getByText('Step 5 of 5')).toBeInTheDocument();
+    expect(screen.getByText('You are looking for a role.')).toBeInTheDocument();
+    expect(screen.getByText('You have finished your interview.')).toBeInTheDocument();
+    for (const t of screen.getAllByRole('button', { name: /preview this screen/i })) await userEvent.click(t);
     screen.getAllByRole('img').forEach((img) => expect(img.getAttribute('src')).toMatch(/^\/landing\/cand-/));
   });
 
@@ -229,11 +253,16 @@ describe('LandingPage', () => {
     expect(navigate).toHaveBeenCalledWith({ to: '/signup', search: { role: 'candidate' } });
   });
 
-  it('covers both technical and non-technical interviews', () => {
+  it('shows the Candidate Assessment Funnel instead of the old technical / non-technical cards', () => {
     withSpeech();
     render(<LandingPage />);
-    expect(screen.getByText('Technical interviews')).toBeInTheDocument();
-    expect(screen.getByText('Non-technical interviews')).toBeInTheDocument();
+    expect(screen.getByText('Candidate Assessment Funnel')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Candidates enter the top of a funnel/ })).toBeInTheDocument();
+    expect(screen.getAllByTestId('funnel-loser')).toHaveLength(3);
+    expect(screen.getAllByTestId('funnel-winner')).toHaveLength(1);
+    expect(screen.getByTestId('funnel-score')).toHaveTextContent('82 / 100');
+    expect(screen.queryByText('Technical interviews')).not.toBeInTheDocument();
+    expect(screen.queryByText('Non-technical interviews')).not.toBeInTheDocument();
   });
 
   it('the FAQ answers can be opened', async () => {

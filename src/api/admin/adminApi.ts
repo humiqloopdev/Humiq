@@ -169,8 +169,10 @@ export const updateLlmSettings = async (s: Record<string, unknown>): Res => {
   };
   return cur ? http.patch(`/admin/llm-settings/${cur.id}`, body) : http.post('/admin/llm-settings', body);
 };
-export const getTokenUsage = async (): Res =>
-  wrap({ usedThisMonth: 0, calls: 0, budget: LLM_DEFAULTS.monthlyTokenBudget, percentUsed: 0, apiKeyConfigured: false, byPurpose: [], byDay: [] });
+export const getTokenUsage = async (): Res => wrap(await get('/admin/llm-settings/token-usage'));
+/** The key is checked against Gemini on the server before it is saved, and is never sent back. */
+export const saveLlmApiKey = (apiKey: string): Res => http.put('/admin/llm-settings/api-key', { apiKey });
+export const clearLlmApiKey = (): Res => http.delete('/admin/llm-settings/api-key');
 
 const SETTINGS_DEFAULTS = {
   platformName: 'Humiq Loop', currency: 'USD', commissionPercent: 10, trialDays: 14, maintenanceMode: false, emailNotifications: true, adminTwoFactor: false,

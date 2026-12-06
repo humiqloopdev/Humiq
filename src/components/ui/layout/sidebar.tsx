@@ -1,6 +1,6 @@
 // src/components/ui/layout/sidebar.tsx
 import { ReactNode } from 'react';
-import { Link } from '@tanstack/react-router';
+import { Link, useRouterState } from '@tanstack/react-router';
 import {
   Home, ClipboardList, Video, Search, Heart, User, FileText, CreditCard,
   Briefcase, Users, BarChart3, Bot, Settings, Building2, ShieldCheck, LayoutDashboard, MessageSquare, PlayCircle, PlusCircle, Sparkles,
@@ -9,7 +9,14 @@ import { cn } from '@/lib/utils';
 
 type SidebarItem = { section: string } | { to: string; icon: ReactNode; label: string };
 
+const isWithin = (path: string, to: string) => path === to || path.startsWith(`${to}/`);
+
 function SidebarShell({ items, open, onClose }: { items: SidebarItem[]; open: boolean; onClose: () => void }) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname }).replace(/\/+$/, '');
+  // Only the most specific match is highlighted, so /interviews/new does not also light up /interviews.
+  const activeTo = items
+    .flatMap((it) => ('to' in it && isWithin(pathname, it.to) ? [it.to] : []))
+    .sort((a, b) => b.length - a.length)[0];
   return (
     <>
       {/* Mobile backdrop */}
@@ -41,10 +48,12 @@ function SidebarShell({ items, open, onClose }: { items: SidebarItem[]; open: bo
               key={to}
               to={to}
               onClick={onClose}
-              className="flex items-center gap-3 px-5 py-2.5 mx-2 rounded-xl text-sm font-medium transition-all text-gray-600 hover:bg-gray-50 hover:text-navy"
-              activeProps={{
-                className: cn('flex items-center gap-3 px-5 py-2.5 mx-2 rounded-xl text-sm font-medium transition-all bg-green-xlt text-green font-semibold'),
-              }}
+              className={cn(
+                'flex items-center gap-3 px-5 py-2.5 mx-2 rounded-xl text-sm font-medium transition-all',
+                to === activeTo ? 'bg-green-xlt text-green font-semibold' : 'text-gray-600 hover:bg-gray-50 hover:text-navy'
+              )}
+              activeOptions={{ exact: true }}
+              aria-current={to === activeTo ? 'page' : undefined}
             >
               <span className="w-5 flex-shrink-0">{icon}</span>
               {label}

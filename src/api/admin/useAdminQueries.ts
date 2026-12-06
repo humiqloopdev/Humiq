@@ -52,9 +52,15 @@ export interface ScoringModel {
 export interface LlmSettings {
   model: string; fallbackModel: string; temperature: number; maxTokens: number; contextWindow: number; monthlyTokenBudget: number; systemPrompt: string;
 }
+export interface LlmKeyStatus { configured: boolean; source: 'database' | 'environment' | 'none'; last4: string | null; updatedAt: string | null }
+export interface EmployerUsage {
+  employerId: string | null; company: string; email: string | null; tokens: number; promptTokens: number; completionTokens: number;
+  calls: number; percentOfTotal: number; lastUsedAt: string;
+}
 export interface TokenUsage {
+  month: string; apiKey: LlmKeyStatus;
   usedThisMonth: number; calls: number; budget: number; percentUsed: number; apiKeyConfigured: boolean;
-  byPurpose: { purpose: string; tokens: number; calls: number }[]; byDay: { day: string; tokens: number }[];
+  byPurpose: { purpose: string; tokens: number; calls: number }[]; byDay: { day: string; tokens: number }[]; byEmployer: EmployerUsage[];
 }
 
 /* ── Queries ─────────────────────────────────────────────────── */
@@ -101,5 +107,7 @@ export const useProcessDeletion = () => useAdminMutation((id: string) => AdminAP
 export const useSavePlatform = () => useAdminMutation((s: Record<string, unknown>) => AdminAPI.updateSettings(s));
 export const useSaveInterviewConfig = () => useAdminMutation((s: Record<string, unknown>) => AdminAPI.updateInterviewConfig(s));
 export const useSaveScoring = () => useAdminMutation((s: Record<string, unknown>) => AdminAPI.updateScoringModel(s));
+export const useSaveLlmApiKey = () => useAdminMutation((apiKey: string) => AdminAPI.saveLlmApiKey(apiKey));
+export const useClearLlmApiKey = () => useAdminMutation<void, LlmKeyStatus>(() => AdminAPI.clearLlmApiKey());
 export const useSaveLlm = () => useAdminMutation((s: Record<string, unknown>) => AdminAPI.updateLlmSettings(s));
 export const useSavePlan = () => useAdminMutation(({ code, data }: { code: string; data: Record<string, unknown> }) => AdminAPI.updatePlan(code, data));

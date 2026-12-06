@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Building2, Chrome, Linkedin, User } from 'lucide-react';
-import { Btn, Input, Divider, Alert } from '@/components/ui/common';
+import { Building2, User } from 'lucide-react';
+import { Btn, Input, Alert } from '@/components/ui/common';
 import { AuthShell } from './auth-shell';
 import { signUpSchema, type SignUpInput } from '@/schemas';
 import { useAuthStore } from '@/store/authStore';
@@ -65,12 +65,6 @@ export function SignUpPage({ initialRole = 'candidate' }: { initialRole?: UserRo
           </button>
         ))}
       </div>
-
-      <div className="grid grid-cols-2 gap-3 mb-4">
-        <Btn v="outline" block icon={<Chrome size={16} />}>Google</Btn>
-        <Btn v="outline" block icon={<Linkedin size={16} />}>LinkedIn</Btn>
-      </div>
-      <Divider text="or sign up with email" />
 
       {formError && (
         <div className="mt-3">

@@ -13,6 +13,7 @@ import {
 } from '@/api/aiInterviews/useAiInterviews';
 import { copyText, EXPERIENCE_LEVELS, fmtDuration, inviteUrl, QUESTION_TYPE_LABEL, Select, shareUrl, SkillsInput, STATUS_BADGE, Toggle } from './ai-bits';
 import { CodeEditor } from './code-editor';
+import { ProctoringOptions } from './proctoring-settings';
 
 /* ── Questions ──────────────────────────────────────────────── */
 type QDraft = { text: string; description: string; type: QuestionType; options: string; timeLimitSeconds: string; isRequired: boolean; starterCode: { language: string; code: string } };
@@ -135,6 +136,8 @@ function SettingsTab({ interview }: { interview: AiInterview }) {
         title: f.title, description: f.description, objective: f.objective, aiName: f.aiName, aiPersona: f.aiPersona, aiTone: f.aiTone,
         followUpDepth: f.followUpDepth, language: f.language, timeLimitMinutes: f.timeLimitMinutes, requireInvite: f.requireInvite,
         chatEnabled: f.chatEnabled, voiceEnabled: f.voiceEnabled, videoEnabled: f.videoEnabled, antiCheatingEnabled: f.antiCheatingEnabled,
+        // Older interviews keep their tab/focus-only behaviour until the recruiter picks options here.
+        proctoringConfig: f.proctoringConfig ?? null,
         requiredSkills: f.requiredSkills ?? [], experienceLevel: f.experienceLevel ?? null,
       },
     }).then(() => setMsg({ ok: true, text: 'Settings saved.' })).catch((e) => setMsg({ ok: false, text: apiErrorMessage(e) }));
@@ -168,8 +171,14 @@ function SettingsTab({ interview }: { interview: AiInterview }) {
         <Toggle label="Voice" hint="Candidates speak with the AI interviewer" checked={f.voiceEnabled} onChange={(v) => set('voiceEnabled', v)} />
         <Toggle label="Video" checked={f.videoEnabled} onChange={(v) => set('videoEnabled', v)} />
         <Toggle label="Invite only" hint="Only candidates on your invite list can join" checked={f.requireInvite} onChange={(v) => set('requireInvite', v)} />
-        <Toggle label="Anti-cheating monitoring" hint="Logs tab switches, pasting and focus loss" checked={f.antiCheatingEnabled} onChange={(v) => set('antiCheatingEnabled', v)} />
+        <Toggle label="Anti-cheating monitoring" hint="Logs tab switches, pasting and focus loss, with optional IP, speed and webcam checks" checked={f.antiCheatingEnabled} onChange={(v) => set('antiCheatingEnabled', v)} />
       </div>
+      {f.antiCheatingEnabled && (
+        <ProctoringOptions
+          value={f.proctoringConfig ?? { ip: false, web: true, speed: false, video: false, session: false, snapshotIntervalMinutes: 2 }}
+          onChange={(v) => set('proctoringConfig', v)}
+        />
+      )}
       <div className="mt-5 flex justify-end"><Btn v="primary" loading={update.isPending} disabled={!f.title.trim()} onClick={save}>Save settings</Btn></div>
     </Card>
   );

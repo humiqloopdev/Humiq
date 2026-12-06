@@ -1,28 +1,14 @@
 // src/components/ui/auth/landing-page.tsx
 import { useNavigate } from '@tanstack/react-router';
 import {
-  ArrowRight, BarChart3, Check, Code2, FileText, Mail, Mic, ShieldCheck, Sparkles, Target, Users,
+  ArrowRight, BarChart3, Check, FileText, Mail, Mic, ShieldCheck, Sparkles, Target,
 } from 'lucide-react';
 import { Btn } from '@/components/ui/common';
 import { PublicNav } from '@/components/ui/layout';
 import { HeroBackground } from '@/components/ui/landing/hero-background';
 import { IntroPlayer } from '@/components/ui/landing/intro-player';
 import { FlowShowcase } from '@/components/ui/landing/flow-showcase';
-
-const TRACKS = [
-  {
-    title: 'Technical interviews',
-    tone: 'bg-navy text-white',
-    points: ['Live coding with a built-in editor and starter code', 'Architecture and problem-solving conversations', 'Follow-up questions that dig into real depth', 'Scored against the skills you list'],
-    icon: <Code2 size={22} />,
-  },
-  {
-    title: 'Non-technical interviews',
-    tone: 'bg-green text-white',
-    points: ['Behavioural and situational questions', 'Communication, judgement and culture signals', 'Sales, support, operations and management roles', 'Natural voice or text conversation'],
-    icon: <Users size={22} />,
-  },
-];
+import { AssessmentFunnel } from '@/components/ui/landing/assessment-funnel';
 
 const FEATURES = [
   { icon: <Sparkles size={22} />, title: 'AI-drafted interviews', desc: 'Turn a job description into questions and scoring criteria in minutes.' },
@@ -58,10 +44,10 @@ export function LandingPage() {
       <PublicNav />
       <div className="pt-16">
         {/* Hero: headline, then the intro player */}
-        <section className="relative overflow-hidden bg-navy text-white px-5 sm:px-8 py-6 min-h-[calc(100vh-4rem)] flex items-center">
+        <section className="relative overflow-hidden bg-white text-navy px-5 sm:px-8 py-6 min-h-[calc(100vh-4rem)] flex items-center">
           <HeroBackground />
           <div className="relative w-full max-w-5xl mx-auto text-center">
-            <p className="inline-flex items-center gap-2 text-green-lt text-sm font-semibold px-4 py-1.5 bg-white/10 rounded-full">
+            <p className="inline-flex items-center gap-2 text-green-dk text-sm font-semibold px-4 py-1.5 bg-green-lt/60 border border-green/25 rounded-full">
               <Sparkles size={14} /> AI interviews for every role
             </p>
             <h1 className="mt-[2.5vh] font-display font-extrabold leading-[1.08] text-[clamp(1.75rem,min(7vw,8.5vh),3.75rem)]">
@@ -70,35 +56,12 @@ export function LandingPage() {
             <div className="mt-[3vh]"><IntroPlayer /></div>
             <div className="mt-[3vh] flex gap-3 sm:gap-4 justify-center flex-wrap">
               <Btn v="primary" sz="xl" onClick={hireWithAi}>Start hiring with AI <ArrowRight size={18} /></Btn>
-              <Btn v="outline" sz="xl" className="!border-white/60 !text-white !bg-white/10 hover:!bg-white hover:!text-navy" onClick={takeInterview}>Take an interview</Btn>
+              <Btn v="outline" sz="xl" className="!border-navy !text-navy !bg-white hover:!bg-navy hover:!text-white" onClick={takeInterview}>Take an interview</Btn>
             </div>
           </div>
         </section>
 
-        {/* Technical and non-technical */}
-        <section className="py-20 px-5 sm:px-8 bg-white">
-          <div className="max-w-5xl mx-auto">
-            <div className="text-center max-w-2xl mx-auto">
-              <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-navy">One Platform for all your interviews</h2>
-              <p className="mt-3 text-gray-500">Pick the format that fits the role. The setup, scoring and reports work the same way.</p>
-            </div>
-            <div className="mt-10 grid md:grid-cols-2 gap-6">
-              {TRACKS.map((t) => (
-                <div key={t.title} className="rounded-3xl border border-gray-100 shadow-card overflow-hidden bg-white">
-                  <div className={`flex items-center gap-3 px-6 py-5 ${t.tone}`}>
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20">{t.icon}</span>
-                    <h3 className="font-display text-xl font-extrabold">{t.title}</h3>
-                  </div>
-                  <ul className="p-6 space-y-3">
-                    {t.points.map((p) => (
-                      <li key={p} className="flex items-start gap-2.5 text-gray-600"><Check size={18} className="mt-0.5 shrink-0 text-green" /> {p}</li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+        <AssessmentFunnel />
 
         <FlowShowcase />
 

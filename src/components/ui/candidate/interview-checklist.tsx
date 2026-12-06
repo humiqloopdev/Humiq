@@ -149,7 +149,7 @@ export function InterviewChecklist({ onStart, onBack }: { onStart: () => void; o
       setMic('active');
       if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(new SpeechSynthesisUtterance('Hello, I am your Senior SEO Analyst interviewer. Please say a few words so I can check your microphone.'));
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance('Hello, I am your AI interviewer. Please say a few words so I can check your microphone.'));
       }
       const ctx = new AudioContext();
       audioCtx.current = ctx;
@@ -204,7 +204,7 @@ export function InterviewChecklist({ onStart, onBack }: { onStart: () => void; o
   return (
     <div className="max-w-3xl mx-auto space-y-4">
       <ChecklistItem
-        status={camera} badge="Collect photo" title="Your photo will be compared with snapshots taken during the SEO analyst interview, so please keep your face visible."
+        status={camera} badge="Collect photo" title="Your camera is used to record your presence during the interview, so please keep your face visible and well lit."
         skipLabel="No camera?" onSkip={() => { stopCamera(); setCamera('skipped'); setError('camera'); }} error={errors.camera}
         preview={
           camera === 'active' ? <video ref={videoRef} autoPlay muted playsInline className="w-full h-full object-cover -scale-x-100" />
@@ -236,11 +236,11 @@ export function InterviewChecklist({ onStart, onBack }: { onStart: () => void; o
           <Btn v="primary" block icon={<Mic size={14} />} disabled={mic === 'active'} onClick={testMic}>{mic === 'active' ? 'Listening…' : 'Test Microphone'}</Btn>
         )}
       >
-        <p>Click "Test Microphone" to hear a message from your Senior SEO Analyst interviewer. Then say a few words to confirm your audio works. You will answer questions on technical SEO, keyword research, content strategy and analytics out loud.</p>
+        <p>Click "Test Microphone" to hear a message from your AI interviewer. Then say a few words to confirm your audio works. You will answer the interview questions out loud, so use a quiet place and speak clearly.</p>
       </ChecklistItem>
 
       <ChecklistItem
-        status={screen} badge="Screen capture" title="Screen capture requires authorization. You may be asked to walk through SEO audits, analytics dashboards or search console data on screen."
+        status={screen} badge="Screen capture" title="Screen sharing requires your authorization. This step only checks that sharing works, and nothing is recorded now."
         skipLabel="Can't share your screen?" onSkip={() => { setScreen('skipped'); setError('screen'); }} error={errors.screen}
         preview={<Placeholder icon={<Monitor size={36} />} text="Entire screen" />}
         action={screen === 'done' || screen === 'skipped' ? (

@@ -3,46 +3,12 @@ import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Building2, Chrome, Linkedin, ShieldCheck, User, Zap as ZapIcon } from 'lucide-react';
-import { Btn, Input, Divider, Alert } from '@/components/ui/common';
+import { Btn, Input, Alert } from '@/components/ui/common';
 import { AuthShell } from './auth-shell';
 import { loginSchema, type LoginInput } from '@/schemas';
 import { useAuthStore } from '@/store/authStore';
 import { apiErrorMessage } from '@/lib/utils';
 import { toast } from '@/store/toastStore';
-
-const DEMO_USERS = [
-  { role: 'Admin', email: 'ADMIN', password: 'admin123', icon: <ShieldCheck size={14} />, color: 'bg-purple-lt text-purple border-purple/20' },
-  { role: 'Employer', email: 'employer@acmecorp.com', password: 'employer123', icon: <Building2 size={14} />, color: 'bg-blue-lt text-blue border-blue/20' },
-  { role: 'Candidate', email: 'arjun@email.com', password: 'candidate123', icon: <User size={14} />, color: 'bg-green-xlt text-green border-green-lt' },
-];
-
-function DemoBanner({ onFill }: { onFill: (email: string, password: string) => void }) {
-  return (
-    <div className="mb-5 rounded-2xl border border-amber/30 bg-amber-lt/40 p-4">
-      <p className="text-xs font-bold text-amber uppercase tracking-wider mb-3 flex items-center gap-1.5">
-        <ZapIcon size={12} /> Demo Accounts — click to fill
-      </p>
-      <div className="flex flex-col gap-2">
-        {DEMO_USERS.map((u) => (
-          <button
-            key={u.role}
-            type="button"
-            onClick={() => onFill(u.email, u.password)}
-            className={`flex items-center gap-3 px-3 py-2 rounded-xl border text-left transition-all hover:scale-[1.01] active:scale-100 ${u.color}`}
-          >
-            <span className="flex-shrink-0">{u.icon}</span>
-            <div className="flex-1 min-w-0">
-              <span className="font-bold text-xs">{u.role}</span>
-              <span className="text-xs opacity-70 ml-2">{u.email}</span>
-            </div>
-            <span className="text-xs font-mono opacity-60 flex-shrink-0">{u.password}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 export function LoginPage() {
   const [formError, setFormError] = useState('');
@@ -52,7 +18,6 @@ export function LoginPage() {
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors, isSubmitting },
   } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
@@ -73,23 +38,10 @@ export function LoginPage() {
     }
   };
 
-  const fillDemo = (email: string, password: string) => {
-    setValue('email', email);
-    setValue('password', password);
-  };
-
   return (
     <AuthShell>
       <h1 className="font-display text-3xl font-extrabold text-navy text-center mb-1">Welcome Back</h1>
       <p className="text-center text-gray-400 text-sm mb-6">Sign in to your Humiq Loop account</p>
-
-      <DemoBanner onFill={fillDemo} />
-
-      <div className="grid grid-cols-2 gap-3 mb-4">
-        <Btn v="outline" block icon={<Chrome size={16} />}>Google</Btn>
-        <Btn v="outline" block icon={<Linkedin size={16} />}>LinkedIn</Btn>
-      </div>
-      <Divider text="or sign in with email" />
 
       {formError && (
         <div className="mt-3">

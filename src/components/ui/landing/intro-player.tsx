@@ -87,8 +87,8 @@ function Captions({ text, charIndex, phase }: { text: string; charIndex: number;
   const at = phase === 'idle' ? 0 : phase === 'done' ? text.length : charIndex;
   return (
     <p className="text-sm sm:text-base leading-relaxed text-left" aria-live="polite">
-      <span className="text-white">{text.slice(0, at)}</span>
-      <span className="text-white/45">{text.slice(at)}</span>
+      <span className="text-navy">{text.slice(0, at)}</span>
+      <span className="text-navy/40">{text.slice(at)}</span>
     </p>
   );
 }
@@ -119,10 +119,10 @@ export function IntroPlayer({ text = INTRO_TEXT }: { text?: string }) {
             <Play size={18} fill="currentColor" className="relative" />
             <span className="relative">AI Platform</span>
           </button>
-          {!supported && <span className="text-xs text-white/60">Your browser cannot play speech, so the introduction is shown as captions.</span>}
+          {!supported && <span className="text-xs text-gray-500">Your browser cannot play speech, so the introduction is shown as captions.</span>}
         </div>
       ) : (
-        <div className="w-full rounded-3xl border border-white/15 bg-white/10 backdrop-blur p-4 sm:p-5 text-white shadow-2xl">
+        <div className="w-full rounded-3xl border border-gray-200 bg-white p-4 sm:p-5 text-navy shadow-[0_1px_2px_rgba(20,38,59,.06),0_14px_40px_rgba(20,38,59,.10)]">
           <div className="flex flex-col sm:flex-row items-center gap-5 sm:gap-7">
             <div className="relative shrink-0">
               <InterviewerAvatar state={speaking ? 'speaking' : 'idle'} size={104} />
@@ -130,10 +130,10 @@ export function IntroPlayer({ text = INTRO_TEXT }: { text?: string }) {
             <div className="flex-1 min-w-0 w-full">
               <div className="flex items-center justify-between gap-3 mb-3">
                 <div>
-                  <div className="text-xs font-bold uppercase tracking-wider text-green-lt">Meet your AI interviewer</div>
+                  <div className="text-xs font-bold uppercase tracking-wider text-green-dk">Meet your AI interviewer</div>
                   <div className="font-display text-xl font-extrabold">Humiq Loop AI</div>
                 </div>
-                <span className={cn('flex items-center gap-1.5 text-xs font-semibold rounded-full px-2.5 py-1', speaking ? 'bg-green/25 text-green-lt' : 'bg-white/10 text-white/70')}>
+                <span className={cn('flex items-center gap-1.5 text-xs font-semibold rounded-full px-2.5 py-1', speaking ? 'bg-green-lt text-green-dk' : 'bg-gray-100 text-gray-600')}>
                   {supported ? <Volume2 size={13} /> : <VolumeX size={13} />}
                   {speaking ? 'Speaking…' : 'Finished'}
                 </span>
@@ -141,7 +141,7 @@ export function IntroPlayer({ text = INTRO_TEXT }: { text?: string }) {
               <Captions text={text} charIndex={charIndex} phase={phase} />
               {speaking && (
                 <div className="mt-3">
-                  <button type="button" onClick={stop} className="flex items-center gap-2 rounded-full bg-white text-navy font-bold px-5 py-2.5 text-sm cursor-pointer hover:bg-gray-100 transition-colors">
+                  <button type="button" onClick={stop} className="flex items-center gap-2 rounded-full bg-navy text-white font-bold px-5 py-2.5 text-sm cursor-pointer hover:bg-navy-dk transition-colors">
                     <Square size={15} fill="currentColor" /> Stop
                   </button>
                 </div>

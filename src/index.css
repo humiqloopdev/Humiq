@@ -63,3 +63,35 @@ body { font-family: 'DM Sans', sans-serif; background: #F9FAFB; color: #374151; 
   body.printing-report main { margin-left: 0 !important; padding-top: 0 !important; }
   body.printing-report { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* Candidate Assessment Funnel (landing): candidates drop in, most are screened out at the neck, one scores and comes through. */
+.funnel-person { transform-box: fill-box; transform-origin: center; animation-duration: 9s; animation-iteration-count: infinite; animation-timing-function: ease-in-out; animation-delay: var(--delay, 0s); }
+.funnel-loser { animation-name: funnel-loser; }
+.funnel-winner { animation-name: funnel-winner; }
+.funnel-result { animation: funnel-result 9s infinite ease-in-out; opacity: 0; }
+@keyframes funnel-loser {
+  0%, 8% { transform: translate(0, 0) scale(1); opacity: 1; }
+  40% { transform: translate(var(--dx), 190px) scale(.6); opacity: 1; }
+  52% { transform: translate(var(--dx), 215px) scale(.35); opacity: 0; }
+  96% { transform: translate(var(--dx), 215px) scale(.35); opacity: 0; }
+  100% { transform: translate(0, 0) scale(1); opacity: 0; }
+}
+@keyframes funnel-winner {
+  0%, 8% { transform: translate(0, 0) scale(1); opacity: 1; }
+  40% { transform: translate(var(--dx), 190px) scale(.6); opacity: 1; }
+  62% { transform: translate(var(--dx), 430px) scale(1); opacity: 1; }
+  90% { transform: translate(var(--dx), 430px) scale(1); opacity: 1; }
+  97% { transform: translate(var(--dx), 430px) scale(1); opacity: 0; }
+  100% { transform: translate(0, 0) scale(1); opacity: 0; }
+}
+@keyframes funnel-result {
+  0%, 60% { opacity: 0; transform: translateY(6px); }
+  68%, 90% { opacity: 1; transform: translateY(0); }
+  97%, 100% { opacity: 0; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .funnel-person, .funnel-result { animation: none; }
+  .funnel-loser { opacity: 1; }
+  .funnel-winner { transform: translate(var(--dx), 430px); }
+  .funnel-result { opacity: 1; }
+}

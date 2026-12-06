@@ -5,13 +5,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ElementType } f
 import { useNavigate } from '@tanstack/react-router';
 import {
   ArrowRight, BrainCircuit, Briefcase, Check, Code2, Copy, FileText, Globe, ListOrdered, Loader2, MessageSquare, MessageSquareText,
-  Mic, PenLine, Plus, RefreshCw, Search, ShieldCheck, Sparkles, Target, Trash2, Users, Video, X,
+  Mic, PenLine, Plus, RefreshCw, Search, ShieldCheck, Sparkles, Target, Trash2, Users, Video, X, Wand2,
 } from 'lucide-react';
 import { Alert, Badge, Btn, Card, Input, Modal, Textarea } from '@/components/ui/common';
 import { EmployerShell } from '@/components/ui/layout';
+import { DEFAULT_PROCTORING, ProctoringOptions } from './proctoring-settings';
 import { apiErrorMessage, cn } from '@/lib/utils';
 import {
-  extractText, listAllQuestions, streamInterview, useCreateInterview, type AiTone, type FollowUpDepth, type GeneratedInterview, type GeneratedQuestion,
+  extractText, listAllQuestions, streamInterview, useCreateInterview, type AiTone, type FollowUpDepth, type GeneratedInterview, type GeneratedQuestion, type ProctoringConfig,
 } from '@/api/aiInterviews/useAiInterviews';
 import { AI_TONES, EXPERIENCE_LEVELS, FOLLOW_UP_DEPTHS, LANGUAGES, Select, SkillsInput, Switch } from './ai-bits';
 import { AiQuestionCard, type QuestionCardData } from './ai-question-card';
@@ -76,9 +77,11 @@ function segmentsOf(text: string, ranges: Range[]): Segment[] {
 }
 
 /* ── Shared settings blocks ─────────────────────────────────── */
-interface ChannelState { chat: boolean; voice: boolean; video: boolean; antiCheating: boolean }
+const PROMPT_BLOCK_MINUTES = 10;
+const PROMPT_BLOCK_QUESTIONS = 5;
+interface ChannelState { chat: boolean; voice: boolean; video: boolean; antiCheating: boolean; promptEngineering: boolean; proctoring: ProctoringConfig }
 
-function ChannelFields({ v, onChange }: { v: ChannelState; onChange: (v: ChannelState) => void }) {
+function ChannelFields({ v, onChange, showPromptEngineering = false }: { v: ChannelState; onChange: (v: ChannelState) => void; showPromptEngineering?: boolean }) {
   const row = (icon: React.ReactNode, title: string, sub: string, control: React.ReactNode) => (
     <div className="flex items-center justify-between py-2.5">
       <div className="flex items-center gap-3"><span className="text-gray-400">{icon}</span><div><div className="text-sm font-semibold text-navy">{title}</div><div className="text-xs text-gray-400">{sub}</div></div></div>
@@ -96,6 +99,26 @@ function ChannelFields({ v, onChange }: { v: ChannelState; onChange: (v: Channel
           {row(<Video size={16} />, 'Video', 'Camera & screen recording', <Switch label="Video" checked={v.video} disabled={!v.voice} onChange={(c) => onChange({ ...v, video: c })} />)}
         </div>
       </div>
+      {showPromptEngineering && (
+        <div className="space-y-2">
+          <div className="text-sm font-semibold text-gray-700">Prompt Engineering</div>
+          <div className="rounded-xl border border-gray-200 px-3 py-2.5">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <span className="text-gray-400"><Wand2 size={16} /></span>
+                <div><div className="text-sm font-semibold text-navy">Enable Prompt Engineering</div>
+                  <div className="text-xs text-gray-400">Adds 5 prompt-engineering questions at the top of the interview (3 answer-choice, 2 typed), followed by the regular role questions. Adds 10 minutes to the interview time</div></div>
+              </div>
+              <Switch label="Prompt engineering" checked={v.promptEngineering} onChange={(c) => onChange({ ...v, promptEngineering: c })} />
+            </div>
+            {v.promptEngineering && (
+              <div className="mt-3 rounded-lg bg-green-50 px-3 py-2 text-xs text-green-800">
+                The interview will start with 5 prompt-engineering questions: 3 multiple-choice scenarios, then 2 typed answers scored on a rubric. The regular interview questions follow.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
       <div className="space-y-2">
         <div className="text-sm font-semibold text-gray-700">Anti-Cheating Mode</div>
         <div className="rounded-xl border border-gray-200 px-3 py-2.5">
@@ -118,6 +141,7 @@ function ChannelFields({ v, onChange }: { v: ChannelState; onChange: (v: Channel
               </ul>
             </div>
           )}
+          {v.antiCheating && <ProctoringOptions value={v.proctoring} onChange={(proctoring) => onChange({ ...v, proctoring })} />}
         </div>
       </div>
     </>
@@ -182,12 +206,16 @@ function AiGenerator() {
   const [ranges, setRanges] = useState<Range[]>([]);
   const prevDesc = useRef('');
   const [duration, setDuration] = useState('20');
+  // True when the generated interview starts with the prompt-engineering block (fixed when generating, not when toggled later).
+  const [peBlock, setPeBlock] = useState(false);
+  // The regular interview uses the Duration field; the prompt-engineering block adds a fixed 10 minutes.
+  const totalMinutes = peBlock ? (Number(duration) || 20) + PROMPT_BLOCK_MINUTES : Number(duration) || undefined;
   const [skills, setSkills] = useState<string[]>([]);
   const [experience, setExperience] = useState('');
   const [language, setLanguage] = useState('en');
   const [tone, setTone] = useState<AiTone>('FRIENDLY');
   const [depth, setDepth] = useState<FollowUpDepth>('MODERATE');
-  const [channels, setChannels] = useState<ChannelState>({ chat: true, voice: true, video: true, antiCheating: false });
+  const [channels, setChannels] = useState<ChannelState>({ chat: true, voice: true, video: true, antiCheating: false, promptEngineering: false, proctoring: DEFAULT_PROCTORING });
 
   const [generating, setGenerating] = useState(false);
   const [phase, setPhase] = useState<'idle' | 'thinking' | 'writing'>('idle');
@@ -253,8 +281,9 @@ function AiGenerator() {
     setResult(null);
     setFeedback('');
     resetStream();
+    setPeBlock(channels.promptEngineering);
     try {
-      applyResult(await streamInterview('generate', { description, durationMinutes: Number(duration) || 20, language: languageLabel, ...context }, onEvent));
+      applyResult(await streamInterview('generate', { description, durationMinutes: Number(duration) || 20, language: languageLabel, promptEngineering: channels.promptEngineering, ...context }, onEvent));
     } catch (e) {
       setError(apiErrorMessage(e, 'Generation failed. Please try again or create the interview manually.'));
     } finally {
@@ -271,7 +300,7 @@ function AiGenerator() {
     try {
       const data = await streamInterview('refine', {
         interview: { title: result.title, description: result.description, objective: result.objective, assessmentCriteria: criteria, questions: questions.map((q) => ({ text: q.text, type: q.type })) },
-        feedback, language: languageLabel, ...context,
+        feedback, language: languageLabel, promptEngineering: channels.promptEngineering, ...context,
       }, onEvent);
       applyResult(data);
       setFeedback('');
@@ -291,10 +320,13 @@ function AiGenerator() {
       const interview = await create.mutateAsync({
         title: result.title, description: result.description, objective: result.objective,
         assessmentCriteria: criteria.length ? criteria : undefined,
-        chatEnabled: channels.chat, voiceEnabled: channels.voice, videoEnabled: channels.video, antiCheatingEnabled: channels.antiCheating,
-        language, aiTone: tone, aiName: result.recommendedSettings?.aiName ?? 'Humiq Loop', followUpDepth: depth, timeLimitMinutes: Number(duration) || undefined,
+        chatEnabled: channels.chat, voiceEnabled: channels.voice, videoEnabled: channels.video, antiCheatingEnabled: channels.antiCheating, proctoringConfig: channels.antiCheating ? channels.proctoring : null,
+        language, aiTone: tone, aiName: result.recommendedSettings?.aiName ?? 'Humiq Loop', followUpDepth: depth, timeLimitMinutes: totalMinutes,
         requiredSkills: skills, experienceLevel: experience || null,
-        questions: questions.map((q) => ({
+        promptEngineeringEnabled: peBlock,
+        questions: questions.map((q, qi) => ({
+          // With the prompt-engineering block on, the first five questions are that block; the rest are the core interview.
+          section: peBlock && qi < PROMPT_BLOCK_QUESTIONS ? 'PROMPT_ENGINEERING' : 'CORE',
           text: q.text, type: q.type, description: q.description ?? null, timeLimitSeconds: q.timeLimitSeconds ?? null, isRequired: q.isRequired ?? true,
           options: q.options ?? null, followUpPrompts: q.followUpPrompts ?? null, starterCode: q.type === 'CODING' ? q.starterCode ?? null : null,
         })),
@@ -463,7 +495,8 @@ function AiGenerator() {
           </Select>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Input label="Duration (min)" type="number" min={5} max={120} value={duration} onChange={(e) => setDuration(e.target.value)} />
+            <Input label="Duration (min)" type="number" min={5} max={120} value={duration} onChange={(e) => setDuration(e.target.value)}
+              hint={channels.promptEngineering ? `Regular interview. Prompt engineering adds ${PROMPT_BLOCK_MINUTES} min, so the total is ${(Number(duration) || 20) + PROMPT_BLOCK_MINUTES} min.` : undefined} />
             <Select label="Language" value={language} onChange={(e) => setLanguage(e.target.value)}>{LANGUAGES.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}</Select>
             <Select label="Tone" value={tone} onChange={(e) => setTone(e.target.value as AiTone)}>{AI_TONES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</Select>
             <Select label="Follow-up Depth" value={depth} onChange={(e) => setDepth(e.target.value as FollowUpDepth)}>
@@ -471,7 +504,7 @@ function AiGenerator() {
             </Select>
           </div>
 
-          <ChannelFields v={channels} onChange={setChannels} />
+          <ChannelFields v={channels} onChange={setChannels} showPromptEngineering />
 
           {error && !result && <Alert v="error">{error}</Alert>}
           <Btn v="primary" sz="lg" block loading={generating} disabled={!description.trim() || busy} icon={<Sparkles size={15} />} onClick={generate}>{buttonLabel}</Btn>
@@ -486,7 +519,7 @@ function AiGenerator() {
           <p className="text-sm text-gray-500 mt-1">{result.objective}</p>
           <div className="flex flex-wrap gap-2 pt-3">
             {channels.chat && <Badge v="green">Chat</Badge>}{channels.voice && <Badge v="green">Voice</Badge>}{channels.video && <Badge v="green">Video</Badge>}
-            <Badge v="gray">{tone}</Badge><Badge v="gray">~{result.estimatedDurationMinutes} min</Badge><Badge v="gray">{questions.length} questions</Badge>
+            <Badge v="gray">{tone}</Badge><Badge v="gray">{peBlock ? `${totalMinutes} min` : `~${result.estimatedDurationMinutes} min`}</Badge><Badge v="gray">{questions.length} questions</Badge>
           </div>
 
           <div className="space-y-6 mt-6">
@@ -577,7 +610,7 @@ function ManualCreate() {
   const [f, setF] = useState({ title: '', description: '', objective: '', duration: '' });
   const [skills, setSkills] = useState<string[]>([]);
   const [experience, setExperience] = useState('');
-  const [channels, setChannels] = useState<ChannelState>({ chat: true, voice: true, video: true, antiCheating: false });
+  const [channels, setChannels] = useState<ChannelState>({ chat: true, voice: true, video: true, antiCheating: false, promptEngineering: false, proctoring: DEFAULT_PROCTORING });
   const [error, setError] = useState('');
 
   const submit = (e: React.FormEvent) => {
@@ -585,7 +618,7 @@ function ManualCreate() {
     setError('');
     create.mutateAsync({
       title: f.title.trim(), description: f.description || undefined, objective: f.objective || undefined,
-      chatEnabled: channels.chat, voiceEnabled: channels.voice, videoEnabled: channels.video, antiCheatingEnabled: channels.antiCheating,
+      chatEnabled: channels.chat, voiceEnabled: channels.voice, videoEnabled: channels.video, antiCheatingEnabled: channels.antiCheating, proctoringConfig: channels.antiCheating ? channels.proctoring : null,
       aiTone: 'FRIENDLY', followUpDepth: 'MODERATE', language: 'en', timeLimitMinutes: f.duration ? Number(f.duration) : undefined,
       requiredSkills: skills, experienceLevel: experience || null,
     }).then((i) => navigate({ to: '/employer/ai/interviews/$id', params: { id: i.id } })).catch((err) => setError(apiErrorMessage(err)));
