@@ -1,0 +1,776 @@
+// TalentAI backend data model
+// Structured to match the module flows in TalentAI-Flow-Diagram.pdf:
+// Candidate, Employer, Admin, and Payroll (Candidate/Employer/Admin) flows.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum Role {
+  CANDIDATE
+  EMPLOYER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum CommitmentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  FREELANCE
+}
+
+enum ExperienceLevel {
+  ENTRY
+  JUNIOR
+  MID
+  SENIOR
+  LEAD
+}
+
+enum EmployerPlan {
+  STARTER
+  PRO
+  ENTERPRISE
+}
+
+enum KycStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum JobStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  CLOSED
+}
+
+enum ApplicationStatus {
+  APPLIED
+  IN_REVIEW
+  SHORTLISTED
+  INTERVIEW_SCHEDULED
+  OFFER_RECEIVED
+  REJECTED
+  WITHDRAWN
+}
+
+enum InterviewType {
+  AI_PRACTICE
+  AI_LIVE
+  HUMAN
+}
+
+enum InterviewStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum PayrollStatus {
+  PENDING
+  PROCESSING
+  PAID
+  FAILED
+}
+
+enum DisputeStatus {
+  FLAGGED
+  RESOLVED
+  REFUNDED
+  REATTEMPTED
+}
+
+enum ComplianceStatus {
+  OK
+  FLAGGED
+  RESOLVED
+}
+
+// ---------------------------------------------------------------------------
+// Auth.js required models (Prisma adapter contract)
+// ---------------------------------------------------------------------------
+
+model Account {
+  id                String  @id @default(uuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(uuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// ---------------------------------------------------------------------------
+// Core identity
+// ---------------------------------------------------------------------------
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  fullName     String
+  phone        String?
+  role         Role     @default(CANDIDATE)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  candidateProfile CandidateProfile?
+  employerProfile  EmployerProfile?
+  accounts         Account[]
+  sessions         Session[]
+  auditLogs        AuditLog[]        @relation("ActorLogs")
+  resolvedDisputes BillingDispute[]  @relation("DisputeResolver")
+
+  @@map("users")
+}
+
+// ---------------------------------------------------------------------------
+// Candidate module (Sign up -> 5-step onboarding -> dashboard -> apply)
+// ---------------------------------------------------------------------------
+
+model CandidateProfile {
+  id                  String           @id @default(uuid())
+  userId              String           @unique
+  resumeUrl           String?
+  resumeParsedSkills  Json?
+  primaryRole         String?
+  experienceLevel     ExperienceLevel?
+  skillTags           String[]         @default([])
+  certifications      String[]         @default([])
+  commitmentType      CommitmentType?
+  minRate             Float?
+  preferredRate       Float?
+  timezone            String?
+  availability        String?
+  githubUrl           String?
+  portfolioUrl        String?
+  linkedinUrl         String?
+  onboardingStep      Int              @default(1)
+  onboardingCompleted Boolean          @default(false)
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  applications   Application[]
+  interviews     Interview[]
+  paymentMethods PaymentMethod[]
+  payrollEntries PayrollEntry[]
+
+  @@map("candidate_profiles")
+}
+
+// ---------------------------------------------------------------------------
+// Employer module (Sign up -> 4-step company onboarding -> dashboard -> hiring)
+// ---------------------------------------------------------------------------
+
+model EmployerProfile {
+  id                  String       @id @default(uuid())
+  userId              String       @unique
+  companyName         String?
+  website             String?
+  industry            String?
+  headquarters        String?
+  companySize         String?
+  description         String?
+  logoUrl             String?
+  plan                EmployerPlan @default(STARTER)
+  billingEmail        String?
+  trialEndsAt         DateTime?
+  kycStatus           KycStatus    @default(PENDING)
+  onboardingStep      Int          @default(1)
+  onboardingCompleted Boolean      @default(false)
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamMembers     TeamMember[]
+  jobs            Job[]
+  paymentCards    PaymentCard[]
+  payrollEntries  PayrollEntry[]
+  billingDisputes BillingDispute[]
+  complianceFlags ComplianceFlag[]
+  aiInterviews    AiInterview[]
+
+  @@map("employer_profiles")
+}
+
+model TeamMember {
+  id         String   @id @default(uuid())
+  employerId String
+  email      String
+  role       String   @default("member")
+  status     String   @default("invited")
+  invitedAt  DateTime @default(now())
+
+  employer EmployerProfile @relation(fields: [employerId], references: [id], onDelete: Cascade)
+
+  @@map("team_members")
+}
+
+// ---------------------------------------------------------------------------
+// Jobs & Applications
+// ---------------------------------------------------------------------------
+
+model Job {
+  id              String          @id @default(uuid())
+  employerId      String
+  title           String
+  roleType        String?
+  commitmentType  CommitmentType
+  rateFrom        Float
+  rateTo          Float
+  requiredSkills  String[]        @default([])
+  experienceLevel ExperienceLevel
+  description     String
+  status          JobStatus       @default(DRAFT)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  employer        EmployerProfile  @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  applications    Application[]
+  complianceFlags ComplianceFlag[]
+
+  @@map("jobs")
+}
+
+model Application {
+  id           String            @id @default(uuid())
+  jobId        String
+  candidateId  String
+  status       ApplicationStatus @default(APPLIED)
+  aiMatchScore Float?
+  appliedAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  job        Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  candidate  CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  interviews Interview[]
+
+  @@unique([jobId, candidateId])
+  @@map("applications")
+}
+
+// ---------------------------------------------------------------------------
+// Interviews (AI + human) and admin-tunable config
+// ---------------------------------------------------------------------------
+
+model Interview {
+  id              String          @id @default(uuid())
+  applicationId   String?
+  candidateId     String
+  type            InterviewType   @default(AI_PRACTICE)
+  scheduledAt     DateTime?
+  status          InterviewStatus @default(SCHEDULED)
+  questions       Json?
+  transcript      String?
+  aiScore         Float?
+  feedback        String?
+  videoUrl        String?
+  durationSeconds Int?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  application Application?     @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  candidate   CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@map("interviews")
+}
+
+model InterviewConfig {
+  id          String   @id @default(uuid())
+  name        String
+  questionSet Json
+  rubric      Json
+  isDefault   Boolean  @default(false)
+  createdBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("interview_configs")
+}
+
+model ScoringModel {
+  id        String   @id @default(uuid())
+  name      String
+  weights   Json
+  isActive  Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+
+  @@map("scoring_models")
+}
+
+// ---------------------------------------------------------------------------
+// AI module integration - admin configurable provider/endpoint
+// ---------------------------------------------------------------------------
+
+model LlmSetting {
+  id             String   @id @default(uuid())
+  provider       String
+  model          String
+  endpoint       String
+  apiKeyRef      String?
+  promptTemplate String?  @db.Text
+  config         Json?
+  isActive       Boolean  @default(true)
+  updatedAt      DateTime @updatedAt
+
+  @@map("llm_settings")
+}
+
+// The Gemini API key an admin saved from the LLM Settings page, encrypted at rest (AES-256-GCM). One row ("gemini").
+// When absent, the GEMINI_API_KEY from the server environment is used.
+model LlmApiKey {
+  id         String   @id @default("gemini")
+  encrypted  String   @db.Text
+  last4      String
+  updatedBy  String?
+  updatedAt  DateTime @updatedAt
+
+  @@map("llm_api_keys")
+}
+
+// One row per Gemini call: who it ran for (employerId, null for platform-level calls), why, and the tokens used.
+model LlmUsage {
+  id               String   @id @default(uuid())
+  employerId       String?
+  sessionId        String?
+  purpose          String
+  model            String
+  promptTokens     Int      @default(0)
+  completionTokens Int      @default(0)
+  totalTokens      Int      @default(0)
+  createdAt        DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([employerId, createdAt])
+  @@map("llm_usage")
+}
+
+// ---------------------------------------------------------------------------
+// Payroll & Payments
+// NOTE: capture (card charge) and transfer (bank payout) are represented here
+// as data + status transitions only. Per TalentAI-Flow-Diagram.pdf, the actual
+// payment-processor calls (Stripe/Razorpay) are not implemented in the source
+// frontend yet - this schema/service layer is built so that integration can be
+// dropped in later without changing the API surface.
+// ---------------------------------------------------------------------------
+
+model PaymentMethod {
+  id           String   @id @default(uuid())
+  candidateId  String
+  bankName     String
+  accountLast4 String
+  ifsc         String
+  isDefault    Boolean  @default(true)
+  verified     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  candidate CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@map("payment_methods")
+}
+
+model PaymentCard {
+  id         String   @id @default(uuid())
+  employerId String
+  brand      String
+  last4      String
+  isDefault  Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  employer EmployerProfile @relation(fields: [employerId], references: [id], onDelete: Cascade)
+
+  @@map("payment_cards")
+}
+
+model PayrollEntry {
+  id             String        @id @default(uuid())
+  candidateId    String
+  employerId     String
+  jobId          String?
+  hours          Float
+  rate           Float
+  gross          Float
+  platformFeePct Float         @default(10)
+  net            Float
+  status         PayrollStatus @default(PENDING)
+  invoiceNumber  String?
+  chargeId       String?
+  transferId     String?
+  periodStart    DateTime?
+  periodEnd      DateTime?
+  approvedAt     DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  candidate CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  employer  EmployerProfile  @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  disputes  BillingDispute[]
+
+  @@map("payroll_entries")
+}
+
+model BillingDispute {
+  id             String        @id @default(uuid())
+  payrollEntryId String
+  employerId     String
+  status         DisputeStatus @default(FLAGGED)
+  reason         String?
+  resolution     String?
+  resolvedById   String?
+  createdAt      DateTime      @default(now())
+  resolvedAt     DateTime?
+
+  payrollEntry PayrollEntry    @relation(fields: [payrollEntryId], references: [id], onDelete: Cascade)
+  employer     EmployerProfile @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  resolvedBy   User?           @relation("DisputeResolver", fields: [resolvedById], references: [id])
+
+  @@map("billing_disputes")
+}
+
+// ---------------------------------------------------------------------------
+// Admin: compliance, audit, platform settings
+// ---------------------------------------------------------------------------
+
+model ComplianceFlag {
+  id         String           @id @default(uuid())
+  jobId      String?
+  employerId String?
+  type       String
+  status     ComplianceStatus @default(FLAGGED)
+  notes      String?
+  createdAt  DateTime         @default(now())
+  resolvedAt DateTime?
+
+  job      Job?             @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  employer EmployerProfile? @relation(fields: [employerId], references: [id], onDelete: Cascade)
+
+  @@map("compliance_flags")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  // Null for actions taken without an account (public interview room, failed logins).
+  actorId    String?
+  actorEmail String?
+  actorRole  String?
+  action     String
+  targetType String?
+  targetId   String?
+  method     String?
+  path       String?
+  statusCode Int?
+  ip         String?
+  userAgent  String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation("ActorLogs", fields: [actorId], references: [id])
+
+  @@index([actorId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// Generic key/value store so admin can adjust platform-wide config
+// (feature flags, thresholds, endpoint toggles) without a redeploy.
+model PlatformSetting {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@map("platform_settings")
+}
+
+// ---------------------------------------------------------------------------
+// AI Interviews: employers design AI-led interviews, share a
+// link, and review the sessions candidates complete. Owned by an EmployerProfile.
+// ---------------------------------------------------------------------------
+
+enum AiInterviewMode {
+  CHAT
+  VOICE
+  HYBRID
+}
+
+enum AiTone {
+  CASUAL
+  PROFESSIONAL
+  FORMAL
+  FRIENDLY
+}
+
+enum AiFollowUpDepth {
+  LIGHT
+  MODERATE
+  DEEP
+}
+
+enum AiQuestionType {
+  OPEN_ENDED
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+  CODING
+  WHITEBOARD
+  RESEARCH
+}
+
+enum AiSessionStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
+
+enum AiMessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum AiContentType {
+  TEXT
+  AUDIO
+  FILE
+  IMAGE
+  WHITEBOARD
+  CODE
+}
+
+model AiInterview {
+  id                  String          @id @default(uuid())
+  employerId          String
+  title               String
+  description         String?
+  objective           String?
+  assessmentCriteria  Json?
+  mode                AiInterviewMode @default(CHAT)
+  allowModeSwitch     Boolean         @default(true)
+  aiPersona           String?
+  aiName              String          @default("TalentAI")
+  aiTone              AiTone          @default(PROFESSIONAL)
+  followUpDepth       AiFollowUpDepth @default(MODERATE)
+  language            String          @default("en")
+  llmProvider         String?
+  llmModel            String?
+  isActive            Boolean         @default(true)
+  timeLimitMinutes    Int?
+  customBranding      Json?
+  publicSlug          String?         @unique
+  requireInvite       Boolean         @default(true)
+  invitedEmails       String[]        @default([])
+  requiredSkills      String[]        @default([])
+  experienceLevel     String?
+  publishedAt         DateTime?
+  chatEnabled         Boolean         @default(true)
+  voiceEnabled        Boolean         @default(false)
+  videoEnabled        Boolean         @default(false)
+  antiCheatingEnabled Boolean         @default(false)
+  // True when the first questions are the prompt-engineering block (questions tagged section PROMPT_ENGINEERING).
+  promptEngineeringEnabled Boolean    @default(false)
+  // Which proctoring features run when antiCheatingEnabled is on: { ip, web, speed, video, snapshotIntervalMinutes }. Null = legacy (web only).
+  proctoringConfig    Json?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  employer       EmployerProfile            @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  questions      AiInterviewQuestion[]
+  sessions       AiInterviewSession[]
+  candidates     AiInterviewCandidate[]
+  participations AiInterviewParticipation[]
+
+  @@index([employerId])
+  @@map("ai_interviews")
+}
+
+model AiInterviewQuestion {
+  id               String         @id @default(uuid())
+  interviewId      String
+  order            Int
+  text             String
+  description      String?
+  type             AiQuestionType @default(OPEN_ENDED)
+  options          Json?
+  starterCode      Json?
+  validationRules  Json?
+  followUpPrompts  Json?
+  probeOnShort     Boolean        @default(true)
+  probeThreshold   Int?
+  showIf           Json?
+  skipIf           Json?
+  timeLimitSeconds Int?
+  isRequired       Boolean        @default(true)
+  allowFileUpload  Boolean        @default(false)
+  allowedFileTypes String[]       @default([])
+  // CORE for the regular interview, PROMPT_ENGINEERING for the prompt-engineering block. Used to score and benchmark each part.
+  section          String         @default("CORE")
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  interview AiInterview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+
+  @@index([interviewId])
+  @@map("ai_interview_questions")
+}
+
+model AiInterviewSession {
+  id                   String          @id @default(uuid())
+  interviewId          String
+  participantEmail     String?
+  participantName      String?
+  participantPhone     String?
+  participantMetadata  Json?
+  status               AiSessionStatus @default(IN_PROGRESS)
+  currentQuestionId    String?
+  modeUsed             AiInterviewMode @default(CHAT)
+  modeSwitches         Int             @default(0)
+  summary              String?
+  insights             Json?
+  themes               String[]        @default([])
+  sentiment            Json?
+  startedAt            DateTime        @default(now())
+  completedAt          DateTime?
+  lastActivityAt       DateTime        @default(now())
+  totalDurationSeconds Int?
+  audioRecordingUrl    String?
+  audioRecordings      Json?
+  audioDuration        Float?
+  screenshots          Json?
+  antiCheatingLog      Json            @default("[]")
+  activitySegments     Json?
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  interview AiInterview           @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  messages  AiInterviewMessage[]
+  candidate AiInterviewCandidate?
+  proctoringEvents AiProctoringEvent[]
+
+  @@index([interviewId])
+  @@map("ai_interview_sessions")
+}
+
+// Append-only proctoring evidence for one session: IP, TAB_HIDDEN/TAB_VISIBLE, FOCUS_LOST/FOCUS_GAINED, NETWORK_OFFLINE/ONLINE,
+// SPEED, CAMERA, CONSENT and SNAPSHOT (data.file points at a private file on disk, never a public URL).
+model AiProctoringEvent {
+  id         String   @id @default(uuid())
+  sessionId  String
+  type       String
+  occurredAt DateTime
+  data       Json?
+  createdAt  DateTime @default(now())
+
+  session AiInterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, type])
+  @@index([createdAt])
+  @@map("ai_proctoring_events")
+}
+
+model AiInterviewCandidate {
+  id             String   @id @default(uuid())
+  interviewId    String
+  name           String
+  email          String?
+  phone          String?
+  gender         String?
+  birthday       String?
+  notes          String?
+  education      String?
+  school         String?
+  major          String?
+  graduationYear Int?
+  workExperience String?
+  inviteToken    String?  @unique
+  sessionId      String?  @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  interview AiInterview         @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  session   AiInterviewSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([interviewId])
+  @@map("ai_interview_candidates")
+}
+
+// One row per (interview, normalized email): the source of truth for "this email already took this interview".
+// The unique constraint makes duplicate starts impossible even across tabs or simultaneous requests.
+model AiInterviewParticipation {
+  id              String   @id @default(uuid())
+  interviewId     String
+  emailNormalized String
+  sessionId       String?  @unique
+  createdAt       DateTime @default(now())
+
+  interview AiInterview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+
+  @@unique([interviewId, emailNormalized])
+  @@index([emailNormalized])
+  @@map("ai_interview_participations")
+}
+
+model AiInterviewMessage {
+  id                   String        @id @default(uuid())
+  sessionId            String
+  role                 AiMessageRole
+  content              String
+  contentType          AiContentType @default(TEXT)
+  audioUrl             String?
+  audioDurationSeconds Int?
+  transcription        String?
+  whiteboardData       Json?
+  whiteboardImageUrl   String?
+  questionId           String?
+  isFollowUp           Boolean       @default(false)
+  wordCount            Int?
+  timestamp            DateTime      @default(now())
+
+  session AiInterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("ai_interview_messages")
+}

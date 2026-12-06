@@ -23,3 +23,7 @@ yarn-error.log*
 
 # TanStack Router generated file
 src/routeTree.gen.ts
+
+# NestJS backend uploads (proctoring screenshots, resumes)
+talentai-backend/uploads/*
+!talentai-backend/uploads/.gitkeep

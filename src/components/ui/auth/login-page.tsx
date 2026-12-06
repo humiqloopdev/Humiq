@@ -50,7 +50,7 @@ export function LoginPage() {
       )}
 
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4 mt-4">
-        <Input label="Username or Email" type="text" placeholder="ADMIN" error={errors.email?.message} {...register('email')} />
+        <Input label="Username or Email" type="text" placeholder="you@email.com" error={errors.email?.message} {...register('email')} />
         <Input label="Password" type="password" placeholder="Your password" error={errors.password?.message} {...register('password')} />
         <div className="text-right -mt-1">
           <span className="text-sm text-blue cursor-pointer hover:underline" onClick={() => navigate({ to: '/forgot-password' })}>
