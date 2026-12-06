@@ -7,8 +7,6 @@ dist-ssr
 !.env.example
 !**/.env.example
 *.log
-backend/uploads/resumes/*
-!backend/uploads/resumes/.gitkeep
 
 # Editor
 .vscode/*
