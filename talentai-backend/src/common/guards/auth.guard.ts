@@ -26,10 +26,13 @@ export class AuthGuard implements CanActivate {
     if (isPublic) return true;
 
     const request = context.switchToHttp().getRequest();
+    // Auth.js picks the cookie name from the protocol it sees, which behind a reverse proxy can differ
+    // from NODE_ENV, so accept either name. The cookie name is also the JWT salt used to decrypt it.
     const secureCookieName = '__Secure-authjs.session-token';
-    const cookieName = process.env.NODE_ENV === 'production' ? secureCookieName : 'authjs.session-token';
+    const plainCookieName = 'authjs.session-token';
 
     const bearer = request.headers['authorization']?.replace('Bearer ', '');
+    const cookieName = request.cookies?.[secureCookieName] ? secureCookieName : plainCookieName;
     const cookieToken = request.cookies?.[cookieName];
     const token = bearer || cookieToken;
 

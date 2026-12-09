@@ -21,6 +21,8 @@ export function buildAuthConfig(prisma: PrismaService): ExpressAuthConfig {
     adapter: PrismaAdapter(prisma as any),
     secret: process.env.AUTH_SECRET,
     trustHost: (process.env.AUTH_TRUST_HOST || 'true') === 'true',
+    // Decide cookie security from the public AUTH_URL, not from proxy headers that may be missing.
+    useSecureCookies: (process.env.AUTH_URL || '').startsWith('https://'),
     session: { strategy: 'jwt' },
     providers: [
       Credentials({

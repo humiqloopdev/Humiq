@@ -12,6 +12,12 @@ async function bootstrap() {
 
   app.use(cookieParser());
 
+  // Refuse to start in production with localhost left in the public-facing settings.
+  if (process.env.NODE_ENV === 'production') {
+    const offenders = (['FRONTEND_URL', 'CORS_ORIGINS', 'AUTH_URL'] as const).filter((k) => !process.env[k] || /localhost|127\.0\.0\.1/.test(process.env[k]!));
+    if (offenders.length) throw new Error(`Production config points at localhost or is unset: ${offenders.join(', ')}`);
+  }
+
   // Global prefix + version are env-driven (API_PREFIX / API_VERSION) so the
   // whole API surface can be re-namespaced without touching route decorators.
   const prefix = config.get<string>('apiPrefix')!;

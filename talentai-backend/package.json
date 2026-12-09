@@ -15,7 +15,8 @@
     "prisma:deploy": "prisma migrate deploy",
     "prisma:seed": "ts-node prisma/seed.ts",
     "prisma:studio": "prisma studio",
-    "test": "vitest run"
+    "test": "vitest run",
+    "voice:relay": "ts-node voice-relay/gemini-voice-relay.ts"
   },
   "dependencies": {
     "@auth/core": "0.36.0",

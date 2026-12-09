@@ -3,6 +3,7 @@
   "exclude": [
     "node_modules",
     "test",
+    "voice-relay",
     "dist",
     "**/*spec.ts",
     "**/*.test.ts"
