@@ -19,6 +19,9 @@ import { PayrollModule } from './payroll/payroll.module';
 import { AdminModule } from './admin/admin.module';
 import { AiInterviewsModule } from './ai-interviews/ai-interviews.module';
 import { LlmModule } from './llm/llm.module';
+import { OnboardingModule } from './onboarding/onboarding.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { RecruitmentModule } from './recruitment/recruitment.module';
 
 @Module({
   imports: [
@@ -37,6 +40,9 @@ import { LlmModule } from './llm/llm.module';
     PayrollModule,
     AdminModule,
     AiInterviewsModule,
+    OnboardingModule,
+    NotificationsModule,
+    RecruitmentModule,
   ],
   providers: [
     // Every route requires a valid Auth.js session unless annotated @Public().

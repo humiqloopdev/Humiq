@@ -4,6 +4,7 @@ import {
   ChevronLeft, ChevronRight, Clock, Code as CodeIcon, HelpCircle, MessageSquare, Mic, MicOff, PenLine, PhoneOff, SkipBack, SkipForward, Video, Volume2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { accentUtterance } from '@/lib/voice/accent';
 import { CodeWorkspace, defaultStarter, newSnippet, type Snippet } from '@/components/ui/ai-interviews/code-workspace';
 
 const CATEGORY_LABEL: Record<string, string> = {
@@ -152,7 +153,7 @@ export function InterviewRoom({ sessionId, questions, title = 'AI Interview Asse
     stopListening();
     if (!('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(spoken);
+    const u = accentUtterance(spoken);
     u.onstart = () => setSpeaking(true);
     u.onend = () => setSpeaking(false);
     u.onerror = () => setSpeaking(false);

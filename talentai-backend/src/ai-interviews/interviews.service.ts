@@ -344,7 +344,7 @@ export class InterviewsService {
     const profile = await this.prisma.employerProfile.findUnique({ where: { id: employerId }, select: { companyName: true } });
     const message = buildInviteEmail({
       name: candidate.name,
-      company: profile?.companyName?.trim() || 'Humiq Loop',
+      company: profile?.companyName?.trim() || ' Loop',
       interviewTitle: interview.title,
       url: inviteUrl,
     });

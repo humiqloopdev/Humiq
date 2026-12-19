@@ -11,3 +11,4 @@ export * from './tabs';
 export * from './data-table';
 export * from './search-bar';
 export * from './onboarding-shell';
+export * from './settings-parts';

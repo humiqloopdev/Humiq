@@ -41,6 +41,32 @@ const GEMINI_API_KEY = process.env.GEMINI_API_KEY?.trim() || "";
 const LIVE_MODEL = process.env.GEMINI_LIVE_MODEL?.trim() || "gemini-3.8-live";
 const LIVE_VOICE = process.env.GEMINI_LIVE_VOICE?.trim() || "Puck";
 
+// English accent the candidate picks on the pre-check screen. Each maps to a speech locale, an optional
+// voice override, and a description given to the model (the locale alone does not always change the accent).
+type Accent = "us" | "eu" | "asia";
+const ACCENTS: Record<Accent, { locale: string; voice: string; style: string }> = {
+  us: {
+    locale: process.env.GEMINI_LIVE_LOCALE_US?.trim() || "en-US",
+    voice: process.env.GEMINI_LIVE_VOICE_US?.trim() || LIVE_VOICE,
+    style: "a natural, clear and professional American English (en-US) accent and American pronunciation",
+  },
+  eu: {
+    locale: process.env.GEMINI_LIVE_LOCALE_EU?.trim() || "en-GB",
+    voice: process.env.GEMINI_LIVE_VOICE_EU?.trim() || LIVE_VOICE,
+    style: "a natural, clear and professional British English (en-GB) accent and British pronunciation and spelling",
+  },
+  asia: {
+    locale: process.env.GEMINI_LIVE_LOCALE_ASIA?.trim() || "en-IN",
+    voice: process.env.GEMINI_LIVE_VOICE_ASIA?.trim() || LIVE_VOICE,
+    style: "a neutral, internationally understandable Asian English accent (for example Singapore English, en-SG), with clear pronunciation and a moderate speaking pace",
+  },
+};
+
+function accentOf(ctx: InterviewContext): Accent | null {
+  if (isChineseInterview(ctx)) return null; // accents apply to English interviews only
+  return ctx.accent && ctx.accent in ACCENTS ? ctx.accent : "us";
+}
+
 if (!GEMINI_API_KEY) {
   log.error("Missing GEMINI_API_KEY in .env");
   process.exit(1);
@@ -65,6 +91,7 @@ interface InterviewContext {
   aiTone: string;
   language: string;
   followUpDepth: string;
+  accent?: Accent;
   startQuestionIndex?: number;
   questions: Array<{
     text: string;
@@ -147,7 +174,7 @@ function buildSystemPrompt(ctx: InterviewContext, startIdx: number): string {
   const currentQ = startIdx + 1;
   const language = isZh
     ? "You MUST conduct this entire interview in Chinese (中文). Do not switch to any other language."
-    : "You MUST conduct this entire interview in English. Do not switch to any other language.";
+    : `You MUST conduct this entire interview in English. Do not switch to any other language. Speak every greeting, instruction, question, follow-up and piece of guidance with ${ACCENTS[accentOf(ctx) ?? "us"].style}. Keep this accent for the whole interview.`;
 
   return `You are "${ctx.aiName}", a ${ctx.aiTone} AI interviewer conducting a spoken interview.
 
@@ -337,9 +364,10 @@ async function handleInterview(browserWs: WebSocket, ctx: InterviewContext) {
   let lastCodeSent = "";
 
   const history: Array<{ role: "user" | "assistant"; text: string }> = [];
+  const accent = accentOf(ctx);
 
   log.info(
-    `Interview: "${ctx.title}" (${total} questions, lang=${ctx.language}, startQ=${currentQuestionIndex})`,
+    `Interview: "${ctx.title}" (${total} questions, lang=${ctx.language}, accent=${accent ?? "n/a"}, startQ=${currentQuestionIndex})`,
   );
 
   function pushHistory(role: "user" | "assistant", text: string) {
@@ -533,7 +561,10 @@ async function handleInterview(browserWs: WebSocket, ctx: InterviewContext) {
       config: {
         responseModalities: [Modality.AUDIO],
         systemInstruction: buildInstruction(),
-        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: LIVE_VOICE } } },
+        speechConfig: {
+          voiceConfig: { prebuiltVoiceConfig: { voiceName: accent ? ACCENTS[accent].voice : LIVE_VOICE } },
+          ...(accent ? { languageCode: ACCENTS[accent].locale } : {}),
+        },
         inputAudioTranscription: {},
         outputAudioTranscription: {},
         contextWindowCompression: { slidingWindow: {} },

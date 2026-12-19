@@ -135,6 +135,10 @@ const key = (...parts: unknown[]) => ['employer', ...parts];
 export const useCompany = () =>
   useQuery({ queryKey: key('profile'), queryFn: async () => (await EmployerAPI.getProfile()).data as ApiCompany });
 
+export interface ApiAccount { id: string; email: string; fullName: string | null; phone: string | null }
+export const useAccount = () =>
+  useQuery({ queryKey: key('account'), queryFn: async () => (await EmployerAPI.getAccount()).data as ApiAccount });
+
 export const useEmployerJobs = (params?: Record<string, unknown>) =>
   useQuery({ queryKey: key('jobs', params), queryFn: async () => (await EmployerAPI.getJobs(params)).data as EmpJob[] });
 

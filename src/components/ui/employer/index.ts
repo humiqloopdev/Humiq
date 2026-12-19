@@ -10,3 +10,4 @@ export * from './emp-onboarding-billing';
 export * from './ai-search-page';
 export * from './interview-results-page';
 export * from './team-page';
+export * from './settings-page';

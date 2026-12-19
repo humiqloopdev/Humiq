@@ -5,6 +5,7 @@ import { SignUpPage } from '@/components/ui/auth';
 
 const signupSearchSchema = z.object({
   role: z.enum(['candidate', 'employer', 'admin']).optional(),
+  redirect: z.string().optional(),
 });
 
 export const Route = createFileRoute('/signup')({
@@ -17,7 +18,7 @@ export const Route = createFileRoute('/signup')({
     }
   },
   component: () => {
-    const { role } = Route.useSearch();
-    return <SignUpPage initialRole={role ?? 'candidate'} />;
+    const { role, redirect } = Route.useSearch();
+    return <SignUpPage initialRole={role ?? 'candidate'} redirect={redirect} />;
   },
 });

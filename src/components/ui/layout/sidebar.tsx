@@ -3,11 +3,19 @@ import { ReactNode } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
 import {
   Home, ClipboardList, Video, Search, Heart, User, FileText, CreditCard,
-  Briefcase, Users, BarChart3, Bot, Settings, Building2, ShieldCheck, LayoutDashboard, MessageSquare, PlayCircle, PlusCircle, Sparkles,
+  Briefcase, Users, BarChart3, Bot, Settings, Building2, ShieldCheck, LayoutDashboard, MessageSquare, PlayCircle, PlusCircle, Sparkles, UserCheck, Bell, Award, LineChart,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useNotifications } from '@/api/recruitment/useRecruitment';
 
 type SidebarItem = { section: string } | { to: string; icon: ReactNode; label: string };
+
+/** Unread count next to the Notifications link. */
+function UnreadBadge() {
+  const unread = useNotifications().data?.unread ?? 0;
+  if (!unread) return null;
+  return <span className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-green text-white text-[11px] font-bold flex items-center justify-center" aria-label={`${unread} unread`}>{unread > 99 ? '99+' : unread}</span>;
+}
 
 const isWithin = (path: string, to: string) => path === to || path.startsWith(`${to}/`);
 
@@ -57,6 +65,7 @@ function SidebarShell({ items, open, onClose }: { items: SidebarItem[]; open: bo
             >
               <span className="w-5 flex-shrink-0">{icon}</span>
               {label}
+              {to.endsWith('/recruitment/notifications') && <UnreadBadge />}
             </Link>
           );
         })}
@@ -75,16 +84,19 @@ export function CandidateSidebar({ open, onClose }: { open: boolean; onClose: ()
       items={[
         { section: 'Candidate' },
         { to: '/candidate/dashboard', icon: <Home size={SZ} />, label: 'Dashboard' },
-        { to: '/candidate/applications', icon: <ClipboardList size={SZ} />, label: 'Applications' },
+        { to: '/candidate/recruitment/applications', icon: <ClipboardList size={SZ} />, label: 'My Applications' },
         { to: '/candidate/interviews', icon: <Video size={SZ} />, label: 'My Interviews' },
-        { to: '/candidate/jobs', icon: <Search size={SZ} />, label: 'Find Jobs' },
+        { to: '/candidate/recruitment/jobs', icon: <Search size={SZ} />, label: 'Browse Jobs' },
         { to: '/candidate/open-interviews', icon: <Sparkles size={SZ} />, label: 'Open Interviews' },
         { to: '/candidate/saved', icon: <Heart size={SZ} />, label: 'Saved Jobs' },
+        { to: '/candidate/recruitment/notifications', icon: <Bell size={SZ} />, label: 'Notifications' },
         { section: 'Profile' },
         { to: '/candidate/profile', icon: <User size={SZ} />, label: 'My Profile' },
         { to: '/candidate/resume', icon: <FileText size={SZ} />, label: 'Resume' },
         { section: 'Earnings' },
         { to: '/candidate/payments', icon: <CreditCard size={SZ} />, label: 'Payments' },
+        { section: 'Settings' },
+        { to: '/candidate/settings', icon: <Settings size={SZ} />, label: 'Settings' },
       ]}
     />
   );
@@ -101,10 +113,19 @@ export function EmployerSidebar({ open, onClose }: { open: boolean; onClose: () 
         { to: '/employer/ai/interviews/new', icon: <PlusCircle size={SZ} />, label: 'New Interview' },
         { to: '/employer/ai/interviews', icon: <MessageSquare size={SZ} />, label: 'AI Interviews' },
         { to: '/employer/ai/sessions', icon: <PlayCircle size={SZ} />, label: 'Interview Results' },
+        { section: 'Recruitment' },
+        { to: '/employer/recruitment/jobs', icon: <Briefcase size={SZ} />, label: 'Job Management' },
+        { to: '/employer/recruitment/jobs/new', icon: <PlusCircle size={SZ} />, label: 'Create Job' },
+        { to: '/employer/recruitment/analytics', icon: <LineChart size={SZ} />, label: 'Job Analytics' },
+        { to: '/employer/recruitment/scorecards', icon: <Award size={SZ} />, label: 'AI Scorecards' },
+        { to: '/employer/recruitment/notifications', icon: <Bell size={SZ} />, label: 'Notifications' },
         { section: 'Operations' },
+        { to: '/employer/employee-onboarding', icon: <UserCheck size={SZ} />, label: 'Employee Onboarding' },
         { to: '/employer/payroll', icon: <CreditCard size={SZ} />, label: 'Payroll' },
         { to: '/employer/analytics', icon: <BarChart3 size={SZ} />, label: 'Analytics' },
         { to: '/employer/team', icon: <Users size={SZ} />, label: 'Team' },
+        { section: 'Settings' },
+        { to: '/employer/settings', icon: <Settings size={SZ} />, label: 'Settings' },
       ]}
     />
   );

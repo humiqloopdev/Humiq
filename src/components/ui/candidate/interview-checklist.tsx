@@ -4,6 +4,9 @@ import { ReactNode, useEffect, useRef, useState } from 'react';
 import { AudioLines, Camera, Check, Circle, Mic, Monitor, MonitorUp, User } from 'lucide-react';
 import { Alert, Btn, Card } from '@/components/ui/common';
 import { cn } from '@/lib/utils';
+import { ACCENT_OPTIONS, accentUtterance, getAccent, setAccent, type VoiceAccent } from '@/lib/voice/accent';
+
+const MIC_PROMPT = 'Hello, I am your AI interviewer. Please say a few words so I can check your microphone.';
 
 type Status = 'idle' | 'active' | 'done' | 'skipped';
 
@@ -94,14 +97,24 @@ export function InterviewChecklist({ onStart, onBack }: { onStart: () => void; o
   const [errors, setErrors] = useState<{ camera?: string; mic?: string; screen?: string }>({});
   const [photo, setPhoto] = useState<string | null>(null);
   const [level, setLevel] = useState(0);
+  const [accent, setAccentState] = useState<VoiceAccent>(getAccent);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const camStream = useRef<MediaStream | null>(null);
   const micStream = useRef<MediaStream | null>(null);
   const audioCtx = useRef<AudioContext | null>(null);
   const raf = useRef(0);
+  const micRun = useRef(0);
+
+  const speak = (text: string) => {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(accentUtterance(text, accent));
+  };
 
   const stopMic = () => {
+    micRun.current++;
+    window.speechSynthesis?.cancel();
     cancelAnimationFrame(raf.current);
     stop(micStream.current);
     micStream.current = null;
@@ -140,17 +153,17 @@ export function InterviewChecklist({ onStart, onBack }: { onStart: () => void; o
     setCamera('done');
   };
 
-  /* Microphone: play a prompt, then listen for the candidate's voice */
+  /* Microphone: read the whole prompt, then listen for the candidate's voice, then confirm it works */
   const testMic = async () => {
+    const run = ++micRun.current; // a newer test, skip or unmount invalidates this one
+    const live = () => micRun.current === run;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!live()) { stop(stream); return; }
       micStream.current = stream;
       setError('mic');
       setMic('active');
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(new SpeechSynthesisUtterance('Hello, I am your AI interviewer. Please say a few words so I can check your microphone.'));
-      }
+
       const ctx = new AudioContext();
       audioCtx.current = ctx;
       const analyser = ctx.createAnalyser();
@@ -159,19 +172,31 @@ export function InterviewChecklist({ onStart, onBack }: { onStart: () => void; o
       const data = new Uint8Array(analyser.frequencyBinCount);
       let loud = 0;
       const tick = () => {
+        if (!live()) return;
         analyser.getByteFrequencyData(data);
         const avg = data.reduce((a, b) => a + b, 0) / data.length;
         setLevel(Math.min(1, avg / 60));
         loud = avg > 25 ? loud + 1 : loud;
         if (loud > 15) { // ~¼s of sustained speech
-          window.speechSynthesis?.cancel();
           stopMic();
           setMic('done');
+          speak('Thank you. Your microphone is working.');
           return;
         }
         raf.current = requestAnimationFrame(tick);
       };
-      tick();
+
+      // Listen only after the prompt has finished, so the speakers are not mistaken for the candidate.
+      const startListening = () => { if (live()) tick(); };
+      if (!('speechSynthesis' in window)) return startListening();
+      const u = accentUtterance(MIC_PROMPT, accent);
+      let started = false;
+      const begin = () => { if (!started) { started = true; startListening(); } };
+      u.onend = begin;
+      u.onerror = begin;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+      window.setTimeout(begin, 20_000); // some browsers never fire onend
     } catch (e) {
       stopMic();
       setMic('idle');
@@ -203,6 +228,20 @@ export function InterviewChecklist({ onStart, onBack }: { onStart: () => void; o
 
   return (
     <div className="max-w-3xl mx-auto space-y-4">
+      <Card flat>
+        <h3 className="text-sm font-semibold text-navy">Speech Assistance</h3>
+        <p className="text-xs text-gray-500 mt-2">Choose your preferred English voice for the AI interviewer. Instructions and interview questions will be spoken using your selected preference.</p>
+        <label htmlFor="accent" className="block text-xs font-semibold text-gray-700 mt-4 mb-1.5">Select your preferred English accent</label>
+        <select
+          id="accent"
+          className="w-full sm:w-72 border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white text-navy cursor-pointer focus:outline-none focus:border-green"
+          value={accent}
+          onChange={(e) => { const v = e.target.value as VoiceAccent; setAccentState(v); setAccent(v); }}
+        >
+          {ACCENT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      </Card>
+
       <ChecklistItem
         status={camera} badge="Collect photo" title="Your camera is used to record your presence during the interview, so please keep your face visible and well lit."
         skipLabel="No camera?" onSkip={() => { stopCamera(); setCamera('skipped'); setError('camera'); }} error={errors.camera}

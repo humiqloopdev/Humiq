@@ -1,0 +1,2 @@
+QA Candidate
+Skills: React, Node

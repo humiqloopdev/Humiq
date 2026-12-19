@@ -27,6 +27,13 @@ enum CommitmentType {
   PART_TIME
   CONTRACT
   FREELANCE
+  INTERNSHIP
+}
+
+enum WorkMode {
+  REMOTE
+  HYBRID
+  ONSITE
 }
 
 enum ExperienceLevel {
@@ -62,6 +69,7 @@ enum ApplicationStatus {
   SHORTLISTED
   INTERVIEW_SCHEDULED
   OFFER_RECEIVED
+  HIRED
   REJECTED
   WITHDRAWN
 }
@@ -194,8 +202,9 @@ model CandidateProfile {
   createdAt           DateTime         @default(now())
   updatedAt           DateTime         @updatedAt
 
-  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   applications   Application[]
+  onboardings    EmployeeOnboarding[]
   interviews     Interview[]
   paymentMethods PaymentMethod[]
   payrollEntries PayrollEntry[]
@@ -226,7 +235,7 @@ model EmployerProfile {
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt
 
-  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   teamMembers     TeamMember[]
   jobs            Job[]
   paymentCards    PaymentCard[]
@@ -234,6 +243,7 @@ model EmployerProfile {
   billingDisputes BillingDispute[]
   complianceFlags ComplianceFlag[]
   aiInterviews    AiInterview[]
+  onboardings     EmployeeOnboarding[]
 
   @@map("employer_profiles")
 }
@@ -270,9 +280,29 @@ model Job {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
+  // Recruitment module (all optional so jobs created before it keep working). ACTIVE == "Published".
+  jobCode          String?   @unique
+  companyName      String?
+  department       String?
+  category         String?
+  workMode         WorkMode?
+  location         String?
+  preferredSkills  String[]  @default([])
+  responsibilities String?
+  qualifications   String?
+  openings         Int       @default(1)
+  minExperience    Float?
+  maxExperience    Float?
+  salaryCurrency   String    @default("USD")
+  salaryPeriod     String    @default("YEAR")
+  deadline         DateTime?
+  publishedAt      DateTime?
+
   employer        EmployerProfile  @relation(fields: [employerId], references: [id], onDelete: Cascade)
   applications    Application[]
   complianceFlags ComplianceFlag[]
+  impressions     JobImpression[]
+  aiInterviews    AiInterview[]
 
   @@map("jobs")
 }
@@ -286,9 +316,25 @@ model Application {
   appliedAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
 
-  job        Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  candidate  CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  // Snapshot of what the candidate submitted on the job application form.
+  fullName           String?
+  email              String?
+  phone              String?
+  resumeUrl          String?
+  totalExperience    Float?
+  currentCompany     String?
+  currentDesignation String?
+  skills             String[]  @default([])
+  coverNote          String?
+  statusHistory      Json      @default("[]")
+  // The AI interview session the candidate took for this application.
+  aiSessionId        String?   @unique
+  aiSession          AiInterviewSession? @relation(fields: [aiSessionId], references: [id], onDelete: SetNull)
+
+  job        Job                 @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  candidate  CandidateProfile    @relation(fields: [candidateId], references: [id], onDelete: Cascade)
   interviews Interview[]
+  onboarding EmployeeOnboarding?
 
   @@unique([jobId, candidateId])
   @@map("applications")
@@ -364,11 +410,11 @@ model LlmSetting {
 // The Gemini API key an admin saved from the LLM Settings page, encrypted at rest (AES-256-GCM). One row ("gemini").
 // When absent, the GEMINI_API_KEY from the server environment is used.
 model LlmApiKey {
-  id         String   @id @default("gemini")
-  encrypted  String   @db.Text
-  last4      String
-  updatedBy  String?
-  updatedAt  DateTime @updatedAt
+  id        String   @id @default("gemini")
+  encrypted String   @db.Text
+  last4     String
+  updatedBy String?
+  updatedAt DateTime @updatedAt
 
   @@map("llm_api_keys")
 }
@@ -582,40 +628,43 @@ enum AiContentType {
 }
 
 model AiInterview {
-  id                  String          @id @default(uuid())
-  employerId          String
-  title               String
-  description         String?
-  objective           String?
-  assessmentCriteria  Json?
-  mode                AiInterviewMode @default(CHAT)
-  allowModeSwitch     Boolean         @default(true)
-  aiPersona           String?
-  aiName              String          @default("TalentAI")
-  aiTone              AiTone          @default(PROFESSIONAL)
-  followUpDepth       AiFollowUpDepth @default(MODERATE)
-  language            String          @default("en")
-  llmProvider         String?
-  llmModel            String?
-  isActive            Boolean         @default(true)
-  timeLimitMinutes    Int?
-  customBranding      Json?
-  publicSlug          String?         @unique
-  requireInvite       Boolean         @default(true)
-  invitedEmails       String[]        @default([])
-  requiredSkills      String[]        @default([])
-  experienceLevel     String?
-  publishedAt         DateTime?
-  chatEnabled         Boolean         @default(true)
-  voiceEnabled        Boolean         @default(false)
-  videoEnabled        Boolean         @default(false)
-  antiCheatingEnabled Boolean         @default(false)
+  id                       String          @id @default(uuid())
+  employerId               String
+  title                    String
+  description              String?
+  objective                String?
+  assessmentCriteria       Json?
+  mode                     AiInterviewMode @default(CHAT)
+  allowModeSwitch          Boolean         @default(true)
+  aiPersona                String?
+  aiName                   String          @default("TalentAI")
+  aiTone                   AiTone          @default(PROFESSIONAL)
+  followUpDepth            AiFollowUpDepth @default(MODERATE)
+  language                 String          @default("en")
+  llmProvider              String?
+  llmModel                 String?
+  isActive                 Boolean         @default(true)
+  timeLimitMinutes         Int?
+  customBranding           Json?
+  publicSlug               String?         @unique
+  requireInvite            Boolean         @default(true)
+  invitedEmails            String[]        @default([])
+  requiredSkills           String[]        @default([])
+  experienceLevel          String?
+  publishedAt              DateTime?
+  // Set when this interview was generated for a job posting. Such interviews are never listed as open interviews.
+  jobId                    String?
+  job                      Job?            @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  chatEnabled              Boolean         @default(true)
+  voiceEnabled             Boolean         @default(false)
+  videoEnabled             Boolean         @default(false)
+  antiCheatingEnabled      Boolean         @default(false)
   // True when the first questions are the prompt-engineering block (questions tagged section PROMPT_ENGINEERING).
-  promptEngineeringEnabled Boolean    @default(false)
+  promptEngineeringEnabled Boolean         @default(false)
   // Which proctoring features run when antiCheatingEnabled is on: { ip, web, speed, video, snapshotIntervalMinutes }. Null = legacy (web only).
-  proctoringConfig    Json?
-  createdAt           DateTime        @default(now())
-  updatedAt           DateTime        @updatedAt
+  proctoringConfig         Json?
+  createdAt                DateTime        @default(now())
+  updatedAt                DateTime        @updatedAt
 
   employer       EmployerProfile            @relation(fields: [employerId], references: [id], onDelete: Cascade)
   questions      AiInterviewQuestion[]
@@ -682,12 +731,16 @@ model AiInterviewSession {
   screenshots          Json?
   antiCheatingLog      Json            @default("[]")
   activitySegments     Json?
+  // AI evaluation scorecard for job interviews: { scores, strengths, weaknesses, improvements, summary, recommendation }.
+  scorecard            Json?
+  scorecardAt          DateTime?
   createdAt            DateTime        @default(now())
   updatedAt            DateTime        @updatedAt
 
-  interview AiInterview           @relation(fields: [interviewId], references: [id], onDelete: Cascade)
-  messages  AiInterviewMessage[]
-  candidate AiInterviewCandidate?
+  application      Application?
+  interview        AiInterview           @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  messages         AiInterviewMessage[]
+  candidate        AiInterviewCandidate?
   proctoringEvents AiProctoringEvent[]
 
   @@index([interviewId])
@@ -773,4 +826,314 @@ model AiInterviewMessage {
 
   @@index([sessionId])
   @@map("ai_interview_messages")
+}
+
+// ---------------------------------------------------------------------------
+// Employee onboarding (starts when HR clicks Hire; separate from the recruitment module)
+// ---------------------------------------------------------------------------
+
+enum OnboardingStatus {
+  HIRE_INITIATED
+  INVITATION_SENT
+  ACKNOWLEDGED
+  IN_PROGRESS
+  SUBMITTED
+  PENDING_DOCUMENTS
+  CORRECTIONS_REQUIRED
+  RESUBMITTED
+  UNDER_HR_REVIEW
+  APPROVED
+  REJECTED
+  INVITATION_EXPIRED
+}
+
+enum OnboardingEmailStatus {
+  PENDING
+  SENT
+  FAILED
+  NOT_CONFIGURED
+}
+
+enum OnboardingDocCategory {
+  EXPERIENCE_CERTIFICATE
+  PAYSLIP
+  RELIEVING_LETTER
+  SUPPORTING
+}
+
+enum OnboardingDocStatus {
+  UPLOADED
+  APPROVED
+  REPLACEMENT_REQUESTED
+}
+
+model EmployeeOnboarding {
+  id                    String                @id @default(uuid())
+  referenceId           String                @unique
+  applicationId         String                @unique
+  candidateId           String
+  employerId            String
+  hrOwnerId             String?
+  status                OnboardingStatus      @default(HIRE_INITIATED)
+  position              String
+  department            String?
+  hiringManager         String?
+  companyName           String
+  candidateEmail        String
+  isFresher             Boolean               @default(false)
+  // Lets HR waive the mandatory-documents rule for this candidate.
+  documentsExempt       Boolean               @default(false)
+  // Sections the candidate may edit now (set when HR asks for corrections); null while editing freely.
+  correctionSections    Json?
+  // Sections the candidate has completed with "Save & Continue" (drives the progress bar).
+  completedSections     Json?
+  invitedAt             DateTime?
+  inviteEmailStatus     OnboardingEmailStatus @default(PENDING)
+  inviteEmailError      String?
+  acknowledgedAt        DateTime?
+  submittedAt           DateTime?
+  submissionVersion     Int                   @default(0)
+  declarationAcceptedAt DateTime?
+  // The candidate's choice is only a proposal; HR records the official date separately.
+  confirmedJoiningDate  DateTime?
+  approvedAt            DateTime?
+  rejectedReason        String?
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  application Application      @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  candidate   CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  employer    EmployerProfile  @relation(fields: [employerId], references: [id], onDelete: Cascade)
+
+  tokens        OnboardingInvitationToken[]
+  personal      OnboardingPersonalDetails?
+  joining       OnboardingJoiningDetails?
+  familyMembers OnboardingFamilyMember[]
+  addresses     OnboardingAddress[]
+  experiences   OnboardingExperience[]
+  documents     OnboardingDocument[]
+  activity      OnboardingActivityLog[]
+  comments      OnboardingReviewComment[]
+  submissions   OnboardingSubmission[]
+
+  @@index([employerId, status])
+  @@map("employee_onboarding")
+}
+
+model OnboardingInvitationToken {
+  id               String    @id @default(uuid())
+  onboardingId     String
+  // Only the SHA-256 of the emailed token is stored, so a database leak cannot be used to open a link.
+  tokenHash        String    @unique
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  acknowledgedAt   DateTime?
+  sessionHash      String?   @unique
+  sessionExpiresAt DateTime?
+  createdAt        DateTime  @default(now())
+
+  onboarding EmployeeOnboarding @relation(fields: [onboardingId], references: [id], onDelete: Cascade)
+
+  @@index([onboardingId])
+  @@map("onboarding_invitation_tokens")
+}
+
+model OnboardingPersonalDetails {
+  id             String   @id @default(uuid())
+  onboardingId   String   @unique
+  firstName      String
+  lastName       String
+  email          String
+  mobile         String?
+  altMobile      String?
+  // Encrypted at rest (AES-256-GCM).
+  dateOfBirthEnc String?
+  gender         String?
+  nationality    String?
+  maritalStatus  String?
+  photoPath      String?
+  updatedAt      DateTime @updatedAt
+
+  onboarding EmployeeOnboarding @relation(fields: [onboardingId], references: [id], onDelete: Cascade)
+
+  @@map("onboarding_personal_details")
+}
+
+model OnboardingFamilyMember {
+  id           String    @id @default(uuid())
+  onboardingId String
+  fullName     String
+  relationship String
+  dateOfBirth  DateTime?
+  contact      String?
+  occupation   String?
+  position     Int       @default(0)
+
+  onboarding EmployeeOnboarding @relation(fields: [onboardingId], references: [id], onDelete: Cascade)
+
+  @@index([onboardingId])
+  @@map("onboarding_family_members")
+}
+
+model OnboardingAddress {
+  id            String  @id @default(uuid())
+  onboardingId  String
+  type          String // PRESENT | PERMANENT
+  sameAsPresent Boolean @default(false)
+  line1         String?
+  line2         String?
+  city          String?
+  state         String?
+  country       String?
+  postalCode    String?
+
+  onboarding EmployeeOnboarding @relation(fields: [onboardingId], references: [id], onDelete: Cascade)
+
+  @@unique([onboardingId, type])
+  @@map("onboarding_addresses")
+}
+
+model OnboardingExperience {
+  id               String    @id @default(uuid())
+  onboardingId     String
+  companyName      String
+  jobTitle         String
+  employmentType   String?
+  department       String?
+  workLocation     String?
+  startDate        DateTime?
+  endDate          DateTime?
+  // Encrypted at rest (AES-256-GCM).
+  lastSalaryEnc    String?
+  reasonForLeaving String?
+  managerName      String?
+  managerContact   String?
+  position         Int       @default(0)
+
+  onboarding EmployeeOnboarding @relation(fields: [onboardingId], references: [id], onDelete: Cascade)
+
+  @@index([onboardingId])
+  @@map("onboarding_experience")
+}
+
+model OnboardingDocument {
+  id           String                @id @default(uuid())
+  onboardingId String
+  category     OnboardingDocCategory
+  // Payslips use 1-6 (month slot); other categories use 1, or a running number for supporting documents.
+  slot         Int                   @default(1)
+  fileName     String
+  storagePath  String
+  mimeType     String
+  sizeBytes    Int
+  status       OnboardingDocStatus   @default(UPLOADED)
+  reviewNote   String?
+  uploadedAt   DateTime              @default(now())
+
+  onboarding EmployeeOnboarding @relation(fields: [onboardingId], references: [id], onDelete: Cascade)
+
+  @@index([onboardingId, category])
+  @@map("onboarding_documents")
+}
+
+model OnboardingJoiningDetails {
+  id                   String    @id @default(uuid())
+  onboardingId         String    @unique
+  proposedJoiningDate  DateTime?
+  preferredJoiningDate DateTime?
+  noticePeriod         String?
+  employmentStatus     String?
+  noticeBuyout         String?
+  relocationRequired   Boolean?
+  preferredLocation    String?
+  comments             String?
+  updatedAt            DateTime  @updatedAt
+
+  onboarding EmployeeOnboarding @relation(fields: [onboardingId], references: [id], onDelete: Cascade)
+
+  @@map("onboarding_joining_details")
+}
+
+model OnboardingActivityLog {
+  id           String            @id @default(uuid())
+  onboardingId String
+  actorType    String // HR | CANDIDATE | SYSTEM
+  actorId      String?
+  action       String
+  fromStatus   OnboardingStatus?
+  toStatus     OnboardingStatus?
+  detail       String?
+  createdAt    DateTime          @default(now())
+
+  onboarding EmployeeOnboarding @relation(fields: [onboardingId], references: [id], onDelete: Cascade)
+
+  @@index([onboardingId, createdAt])
+  @@map("onboarding_activity_logs")
+}
+
+model OnboardingReviewComment {
+  id           String   @id @default(uuid())
+  onboardingId String
+  section      String? // personal | family | address | experience | documents | joining | general
+  comment      String
+  // Internal comments are visible to HR only; the rest are shown to the candidate with a correction request.
+  internal     Boolean  @default(true)
+  authorId     String?
+  createdAt    DateTime @default(now())
+
+  onboarding EmployeeOnboarding @relation(fields: [onboardingId], references: [id], onDelete: Cascade)
+
+  @@index([onboardingId])
+  @@map("onboarding_review_comments")
+}
+
+// A frozen copy of everything the candidate submitted, one per submission, so earlier versions are never lost.
+model OnboardingSubmission {
+  id              String   @id @default(uuid())
+  onboardingId    String
+  version         Int
+  referenceNumber String   @unique
+  snapshot        Json
+  submittedAt     DateTime @default(now())
+
+  onboarding EmployeeOnboarding @relation(fields: [onboardingId], references: [id], onDelete: Cascade)
+
+  @@unique([onboardingId, version])
+  @@map("onboarding_submissions")
+}
+
+
+// ---------------------------------------------------------------------------
+// Recruitment module: job impressions and in-app notifications
+// ---------------------------------------------------------------------------
+
+// One row per job-detail view. `countedTotal` is false for rapid repeats (refreshes) so totals stay honest;
+// `isUnique` marks the first counted view from a visitor key (user id or first-party cookie id).
+model JobImpression {
+  id           String   @id @default(uuid())
+  jobId        String
+  visitorKey   String
+  countedTotal Boolean  @default(true)
+  isUnique     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, createdAt])
+  @@index([jobId, visitorKey])
+  @@map("job_impressions")
+}
+
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String
+  type      String
+  title     String
+  body      String?
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@map("notifications")
 }

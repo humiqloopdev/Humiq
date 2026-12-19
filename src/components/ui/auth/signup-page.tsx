@@ -12,9 +12,11 @@ import type { UserRole } from '@/types';
 import { apiErrorMessage } from '@/lib/utils';
 import { toast } from '@/store/toastStore';
 
-export function SignUpPage({ initialRole = 'candidate' }: { initialRole?: UserRole }) {
+export function SignUpPage({ initialRole = 'candidate', redirect }: { initialRole?: UserRole; redirect?: string }) {
+  // Coming from "Apply Now": candidates only, and they go straight back to the application form after signing up.
+  const applying = !!redirect && /^\/(?!\/)/.test(redirect) && /\/jobs\/[^/]+\/apply/.test(redirect);
   // Admin accounts cannot be created by self-registration, so an "admin" link falls back to candidate.
-  const [role, setRole] = useState<UserRole>(initialRole === 'admin' ? 'candidate' : initialRole);
+  const [role, setRole] = useState<UserRole>(applying || initialRole === 'admin' ? 'candidate' : initialRole);
   const [formError, setFormError] = useState('');
   const register = useAuthStore((s) => s.register);
   const navigate = useNavigate();
@@ -32,6 +34,10 @@ export function SignUpPage({ initialRole = 'candidate' }: { initialRole?: UserRo
     setFormError('');
     try {
       await register({ ...v, role });
+      if (applying && role === 'candidate') {
+        window.location.assign(redirect!);
+        return;
+      }
       navigate({ to: role === 'candidate' ? '/onboarding/account' : '/employer/onboarding/company' });
     } catch (err: any) {
       const msg = apiErrorMessage(err);
@@ -50,8 +56,9 @@ export function SignUpPage({ initialRole = 'candidate' }: { initialRole?: UserRo
       <h1 className="font-display text-3xl font-extrabold text-navy text-center mb-1">Create Your Account</h1>
       <p className="text-center text-gray-400 text-sm mb-6">Join 50,000+ professionals and 3,200+ companies</p>
 
-      <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Select your role</p>
-      <div className="grid grid-cols-2 gap-3 mb-6">
+      {applying && <div className="mb-5"><Alert v="info">Create a candidate account to apply for this job. You will return to the application right after.</Alert></div>}
+      {!applying && <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Select your role</p>}
+      <div className={`grid grid-cols-2 gap-3 mb-6 ${applying ? 'hidden' : ''}`}>
         {roleOptions.map((r) => (
           <button
             key={r.k}
@@ -83,7 +90,7 @@ export function SignUpPage({ initialRole = 'candidate' }: { initialRole?: UserRo
 
       <p className="text-center mt-5 text-sm text-gray-400">
         Already have an account?&nbsp;
-        <span className="text-blue font-semibold cursor-pointer hover:underline" onClick={() => navigate({ to: '/login' })}>
+        <span className="text-blue font-semibold cursor-pointer hover:underline" onClick={() => navigate(applying ? { to: '/login', search: { redirect } } : { to: '/login' })}>
           Log In
         </span>
       </p>

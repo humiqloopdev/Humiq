@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 const navigate = vi.fn();
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }));
 vi.mock('@/components/ui/layout', () => ({ PublicNav: () => <nav data-testid="nav" /> }));
+vi.mock('@/components/ui/recruitment/latest-jobs', () => ({ LatestJobsSection: () => <section data-testid="latest-jobs" /> }));
 
 import { IntroPlayer, INTRO_TEXT } from './intro-player';
 import { CANDIDATE_STEPS, EMPLOYER_STEPS, FlowShowcase } from './flow-showcase';

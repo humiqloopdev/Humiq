@@ -60,6 +60,9 @@ const toPipelineApp = (a: any) => ({
 });
 
 /* ── Company ────────────────────────────────────────────────── */
+/** The signed-in user's own account (name, email, phone). Email is the sign-in and is never editable. */
+export const getAccount = async (): Res => wrap((await http.get('/users/me')).data);
+
 export const getProfile = async (): Res => {
   const { data: p } = await http.get('/employers/me');
   return wrap({
@@ -110,7 +113,7 @@ export const closeJob = (id: Id): Res => http.patch(`/employers/me/jobs/${id}/st
 /* ── Pipeline ───────────────────────────────────────────────── */
 const STAGE_LABEL: Record<string, string> = {
   applied: 'Applied', in_review: 'In Review', shortlisted: 'Shortlisted', interview_scheduled: 'Interview Scheduled',
-  interviewed: 'Interviewed', offer_received: 'Offer Received', accepted: 'Accepted', rejected: 'Rejected',
+  interviewed: 'Interviewed', offer_received: 'Offer Received', hired: 'Hired', rejected: 'Rejected',
 };
 
 export const getPipeline = async (jobId?: Id): Res => {

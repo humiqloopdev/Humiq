@@ -15,6 +15,7 @@ export function Brand({ onClick, className = 'h-10' }: { onClick?: () => void; c
 /** Section anchors on the landing page; they also work from other pages because they start with "/". */
 const NAV_LINKS = [
   { label: 'How it works', href: '/#how' },
+  { label: 'Jobs', href: '/jobs' },
   { label: 'For Employers', href: '/#employers' },
   { label: 'For Candidates', href: '/#candidates' },
   { label: 'Pricing', href: '/#pricing' },

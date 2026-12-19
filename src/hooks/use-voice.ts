@@ -1,4 +1,5 @@
 import { createLogger } from "@/lib/logger";
+import type { VoiceAccent } from "@/lib/voice/accent";
 import { cleanPeriodArtifacts, mergeAsrFinal, mergeClientAsrInterim, trimCrossTurnOverlap } from "@/lib/voice/asr-interim";
 import { createMicFrameChunker, encodeMicAudioChunk } from "@/lib/voice/mic-audio";
 import {
@@ -39,6 +40,8 @@ export interface InterviewContext {
   aiTone: string;
   language: string;
   followUpDepth: string;
+  /** English accent the AI speaks with (the candidate's pre-check choice). */
+  accent?: VoiceAccent;
   startQuestionIndex?: number;
   questions: Array<{
   text: string;

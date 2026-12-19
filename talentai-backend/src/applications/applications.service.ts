@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ApplicationStatus } from '@prisma/client';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { AiService } from '../ai/ai.service';
@@ -47,6 +47,11 @@ export class ApplicationsService {
     if (application.job.employerId !== employer.id) {
       throw new ForbiddenException('This application does not belong to one of your jobs');
     }
+
+    // Hiring goes through the onboarding module (POST /onboarding/hire), which creates the onboarding record and
+    // sends the invitation. A hired application is not moved around the pipeline afterwards.
+    if (status === ApplicationStatus.HIRED) throw new BadRequestException('Use the Hire action to hire a candidate.');
+    if (application.status === ApplicationStatus.HIRED) throw new BadRequestException('This candidate has been hired and can no longer be moved in the pipeline.');
 
     return this.prisma.application.update({ where: { id: applicationId }, data: { status } });
   }

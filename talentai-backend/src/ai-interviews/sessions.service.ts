@@ -9,6 +9,7 @@ import { extractJson } from './lib/ai/extract-json';
 import { buildInterviewerPrompt } from './lib/ai/prompts/interviewer';
 import { buildSummaryPrompt } from './lib/ai/prompts/summary';
 import type { LLMMessage, LLMProvider } from './lib/ai/types';
+import { ScorecardService } from './scorecard.service';
 import { DUPLICATE_PARTICIPATION_MESSAGE, isValidEmail, normalizeEmail } from './lib/participation';
 
 /** Turns any provider failure (missing/invalid key, quota, network) into a clear 503 instead of a bare 500. */
@@ -37,6 +38,7 @@ export class SessionsService {
   constructor(
     private prisma: PrismaService,
     private interviews: InterviewsService,
+    private scorecards: ScorecardService,
   ) {}
 
   /* ── Joining ────────────────────────────────────────────── */
@@ -123,6 +125,24 @@ export class SessionsService {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { fullName: true } });
     const session = await this.createSessionOnce(interview.id, email, {
       participantName: user?.fullName ?? null,
+      modeUsed: this.startingMode(interview.voiceEnabled),
+      currentQuestionId: interview.questions[0]?.id ?? null,
+    });
+    return { sessionId: session.id, interview };
+  }
+
+  /**
+   * Job application flow: the signed-in candidate starts the AI interview that belongs to the job they applied to.
+   * Same once-per-email rule as every other interview. `metadata` carries the application snapshot (skills, experience).
+   */
+  async startForJob(interviewId: string, email: string, name: string | null, metadata: Prisma.InputJsonValue) {
+    const normalized = normalizeEmail(email);
+    if (!isValidEmail(normalized)) throw new BadRequestException('Enter a valid email address');
+    const interview = await this.prisma.aiInterview.findFirst({ where: { id: interviewId, isActive: true, jobId: { not: null } }, include: PUBLIC_INTERVIEW_INCLUDE });
+    if (!interview) throw new NotFoundException('This interview is no longer available.');
+    const session = await this.createSessionOnce(interview.id, normalized, {
+      participantName: name,
+      participantMetadata: metadata,
       modeUsed: this.startingMode(interview.voiceEnabled),
       currentQuestionId: interview.questions[0]?.id ?? null,
     });
@@ -319,7 +339,28 @@ export class SessionsService {
         totalDurationSeconds: Math.round((+now - +start) / 1000),
       },
     });
+    // Job interviews: tell both sides and, for chat sessions, build the AI report (which ends by generating the scorecard).
+    // Voice sessions get their report from voiceSave.
+    if (session.status !== 'COMPLETED') void this.afterJobInterview(sessionId, session.modeUsed !== 'VOICE');
     return { success: true };
+  }
+
+  /** No-op for interviews that are not tied to a job. */
+  private async afterJobInterview(sessionId: string, buildReport: boolean) {
+    try {
+      const s = await this.prisma.aiInterviewSession.findUnique({ where: { id: sessionId }, select: { interview: { select: { jobId: true } } } });
+      if (!s?.interview.jobId) return;
+      await this.scorecards.onCompleted(sessionId);
+      if (buildReport) {
+        // generateReport ends by generating the scorecard. If the report fails, still try the scorecard on its own.
+        await this.generateReport(sessionId).catch(async (e) => {
+          this.logger.warn(`Job report failed: ${(e as Error).message}`);
+          await this.scorecards.generate(sessionId).catch((err) => this.logger.warn(`Scorecard failed: ${(err as Error).message}`));
+        });
+      }
+    } catch (e) {
+      this.logger.warn(`Post-interview step failed: ${(e as Error).message}`);
+    }
   }
 
   async reportViolation(sessionId: string, violation: { type: string; timestamp: number; detail?: string }) {
@@ -399,6 +440,7 @@ export class SessionsService {
       },
     });
     this.logger.log(`Summarised session ${sessionId}`);
+    if (interview.jobId) void this.scorecards.generate(sessionId).catch((e) => this.logger.warn(`Scorecard failed: ${(e as Error).message}`));
     return parsed;
   }
 

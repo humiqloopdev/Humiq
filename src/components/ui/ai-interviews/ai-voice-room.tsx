@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Clock, Loader2, Mic, MicOff, PanelRightClose, PanelRightOpen, PhoneOff } from 'lucide-react';
 import { Alert, Btn } from '@/components/ui/common';
 import { apiErrorMessage, cn } from '@/lib/utils';
+import { getAccent } from '@/lib/voice/accent';
 import { useVoice, type InterviewContext } from '@/hooks/use-voice';
 import { postMessage, type RoomSession } from '@/api/aiInterviews/aiInterviewsApi';
 import { InterviewerAvatar, type AvatarState } from './interviewer-avatar';
@@ -31,6 +32,7 @@ export function AiVoiceRoom({ session, preview, onDone }: { session: RoomSession
     aiTone: interview.aiTone,
     language: interview.language,
     followUpDepth: interview.followUpDepth,
+    accent: getAccent(),
     startQuestionIndex: startIndex,
     questions: questions.map((q) => ({
       text: q.text, type: q.type, description: q.description, options: q.options, starterCode: q.starterCode, order: q.order,

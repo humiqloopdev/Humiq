@@ -9,6 +9,7 @@ import { HeroBackground } from '@/components/ui/landing/hero-background';
 import { IntroPlayer } from '@/components/ui/landing/intro-player';
 import { FlowShowcase } from '@/components/ui/landing/flow-showcase';
 import { AssessmentFunnel } from '@/components/ui/landing/assessment-funnel';
+import { LatestJobsSection } from '@/components/ui/recruitment/latest-jobs';
 
 const FEATURES = [
   { icon: <Sparkles size={22} />, title: 'AI-drafted interviews', desc: 'Turn a job description into questions and scoring criteria in minutes.' },
@@ -64,6 +65,8 @@ export function LandingPage() {
         <AssessmentFunnel />
 
         <FlowShowcase />
+
+        <LatestJobsSection />
 
         {/* Reports */}
         <section className="py-20 px-5 sm:px-8 bg-navy text-white">

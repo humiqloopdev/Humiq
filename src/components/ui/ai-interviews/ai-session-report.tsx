@@ -70,7 +70,7 @@ export function AiSessionReport({ sessionId }: { sessionId: string }) {
   const { data: s, isLoading, error } = useAiSession(sessionId);
   const summarize = useSummarizeSession();
   const [err, setErr] = useState('');
-  const [transcriptOpen, setTranscriptOpen] = useState(true);
+  const [transcriptOpen, setTranscriptOpen] = useState(false);
 
   if (isLoading) return <EmployerShell><LoadingState msg="Loading session…" /></EmployerShell>;
   if (error || !s) return <EmployerShell><Alert v="error">{apiErrorMessage(error, 'Session not found.')}</Alert></EmployerShell>;

@@ -4,7 +4,7 @@ import { normalizeEmail } from './lib/participation';
 import { candidateSkillList, matchSkills } from './lib/skills';
 
 /** An interview is listed to candidates while it is published (has a share slug) and switched on. */
-const OPEN = { isActive: true, publicSlug: { not: null } } as const;
+const OPEN = { isActive: true, publicSlug: { not: null }, jobId: null } as const;
 
 const LISTING_SELECT = {
   id: true,

@@ -16,6 +16,7 @@ import {
 } from '@/api/aiInterviews/useAiInterviews';
 import { AI_TONES, EXPERIENCE_LEVELS, FOLLOW_UP_DEPTHS, LANGUAGES, Select, SkillsInput, Switch } from './ai-bits';
 import { AiQuestionCard, type QuestionCardData } from './ai-question-card';
+import { PROMPT_BLOCK_CRITERION, PROMPT_BLOCK_QUESTIONS_DEFAULT } from './prompt-engineering-block';
 
 /* ── Prompt templates (chips under the textarea) ────────────── */
 type Segment = string | { text: string; highlight: true };
@@ -616,11 +617,19 @@ function ManualCreate() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    const pe = channels.promptEngineering;
+    // The regular duration is optional; with the prompt-engineering block on, its fixed 10 minutes are added to it.
+    const regularMinutes = f.duration ? Number(f.duration) : undefined;
     create.mutateAsync({
       title: f.title.trim(), description: f.description || undefined, objective: f.objective || undefined,
       chatEnabled: channels.chat, voiceEnabled: channels.voice, videoEnabled: channels.video, antiCheatingEnabled: channels.antiCheating, proctoringConfig: channels.antiCheating ? channels.proctoring : null,
-      aiTone: 'FRIENDLY', followUpDepth: 'MODERATE', language: 'en', timeLimitMinutes: f.duration ? Number(f.duration) : undefined,
+      aiTone: 'FRIENDLY', followUpDepth: 'MODERATE', language: 'en', timeLimitMinutes: regularMinutes && pe ? regularMinutes + PROMPT_BLOCK_MINUTES : regularMinutes,
       requiredSkills: skills, experienceLevel: experience || null,
+      ...(pe && {
+        promptEngineeringEnabled: true,
+        assessmentCriteria: [PROMPT_BLOCK_CRITERION],
+        questions: PROMPT_BLOCK_QUESTIONS_DEFAULT.map((q) => ({ ...q, section: 'PROMPT_ENGINEERING' as const })),
+      }),
     }).then((i) => navigate({ to: '/employer/ai/interviews/$id', params: { id: i.id } })).catch((err) => setError(apiErrorMessage(err)));
   };
 
@@ -638,7 +647,7 @@ function ManualCreate() {
           <option value="">Not specified</option>{EXPERIENCE_LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
         </Select>
         <Input label="Duration (minutes)" type="number" min={1} max={120} placeholder="e.g. 30" hint="Optional. Recommended time limit for the interview." value={f.duration} onChange={(e) => setF({ ...f, duration: e.target.value })} />
-        <ChannelFields v={channels} onChange={setChannels} />
+        <ChannelFields v={channels} onChange={setChannels} showPromptEngineering />
         <Btn v="primary" sz="lg" block type="submit" loading={create.isPending} disabled={f.title.trim().length < 2}>Create Interview</Btn>
       </form>
     </Card>

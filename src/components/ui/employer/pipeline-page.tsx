@@ -1,6 +1,6 @@
 // src/components/ui/employer/pipeline-page.tsx
 import { useState } from 'react';
-import { Clock, FileCheck, MessageSquare, Star, Trophy, UserX, Video } from 'lucide-react';
+import { Clock, FileCheck, MessageSquare, Star, Trophy, UserCheck, UserX, Video } from 'lucide-react';
 import { Alert, Btn, Input, LoadingState, MetricCard, Modal, Textarea } from '@/components/ui/common';
 import { EmployerShell } from '@/components/ui/layout';
 import {
@@ -8,8 +8,9 @@ import {
   useMoveApplication, usePipeline, useSendOffer, type PipelineApp,
 } from '@/api/employer/useEmployerQueries';
 import { apiErrorMessage, timeAgo } from '@/lib/utils';
+import { HireModal } from '@/components/ui/onboarding/hire-modal';
 
-const STAGES = ['applied', 'in_review', 'shortlisted', 'interview_scheduled', 'interviewed', 'offer_received', 'accepted', 'rejected'] as const;
+const STAGES = ['applied', 'in_review', 'shortlisted', 'interview_scheduled', 'interviewed', 'offer_received', 'hired', 'rejected'] as const;
 
 const STAGE_META: Record<string, { color: string; bg: string; icon: React.ReactNode }> = {
   applied: { color: 'text-gray-500', bg: 'bg-gray-100', icon: <FileCheck size={14} /> },
@@ -18,7 +19,7 @@ const STAGE_META: Record<string, { color: string; bg: string; icon: React.ReactN
   interview_scheduled: { color: 'text-purple', bg: 'bg-purple-lt', icon: <Video size={14} /> },
   interviewed: { color: 'text-purple', bg: 'bg-purple-lt', icon: <Video size={14} /> },
   offer_received: { color: 'text-green', bg: 'bg-green-xlt', icon: <FileCheck size={14} /> },
-  accepted: { color: 'text-green-dk', bg: 'bg-green-lt', icon: <Trophy size={14} /> },
+  hired: { color: 'text-green-dk', bg: 'bg-green-lt', icon: <Trophy size={14} /> },
   rejected: { color: 'text-red', bg: 'bg-red-lt', icon: <UserX size={14} /> },
 };
 
@@ -33,9 +34,11 @@ const MOVES: Record<string, string[]> = {
 };
 const LABEL: Record<string, string> = {
   applied: 'Applied', in_review: 'Screened', shortlisted: 'Shortlisted', interview_scheduled: 'Interview Scheduled',
-  interviewed: 'Interviewed', offer_received: 'Offer Sent', accepted: 'Hired', rejected: 'Rejected', withdrawn: 'Withdrawn',
+  interviewed: 'Interviewed', offer_received: 'Offer Sent', accepted: 'Accepted', hired: 'Hired', rejected: 'Rejected', withdrawn: 'Withdrawn',
 };
 const OFFERABLE = ['shortlisted', 'interview_scheduled', 'interviewed'];
+// Hiring starts the employee onboarding module; Hired candidates open their onboarding instead.
+const HIREABLE = ['shortlisted', 'interview_scheduled', 'offer_received'];
 const INVITABLE = ['applied', 'in_review', 'shortlisted', 'interview_scheduled', 'interviewed'];
 
 const ring = (s: number | null) =>
@@ -51,6 +54,7 @@ function ApplicationModal({ id, onClose }: { id: string; onClose: () => void }) 
   const [rate, setRate] = useState('');
   const [start, setStart] = useState('');
   const [showOffer, setShowOffer] = useState(false);
+  const [showHire, setShowHire] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
 
@@ -85,6 +89,8 @@ function ApplicationModal({ id, onClose }: { id: string; onClose: () => void }) 
                 onClick={() => run(invite.mutateAsync({ applicationId: id }), 'Interview invitation sent.')}>Invite to interview</Btn>
             )}
             {OFFERABLE.includes(app.status) && <Btn v="primary" sz="sm" onClick={() => setShowOffer((v) => !v)}>Send offer</Btn>}
+            {HIREABLE.includes(app.status) && <Btn v="navy" sz="sm" icon={<UserCheck size={13} />} onClick={() => setShowHire(true)}>Hire</Btn>}
+            {app.status === 'hired' && <Btn v="navy" sz="sm" icon={<UserCheck size={13} />} onClick={() => setShowHire(true)}>View onboarding</Btn>}
           </div>
 
           {showOffer && (
@@ -126,6 +132,7 @@ function ApplicationModal({ id, onClose }: { id: string; onClose: () => void }) 
           </div>
         </div>
       )}
+      {showHire && <HireModal applicationId={id} onClose={() => setShowHire(false)} />}
     </Modal>
   );
 }
