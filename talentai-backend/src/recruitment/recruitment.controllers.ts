@@ -132,6 +132,14 @@ export class RecruitmentPublicController {
     return this.jobs.search(q);
   }
 
+  // Declared before ':id' so "popular" is not read as a job id.
+  @Public()
+  @Get('popular')
+  popular(@Query('limit') limit?: string) {
+    const n = parseInt(limit ?? '8', 10);
+    return this.jobs.popular(Number.isFinite(n) ? Math.min(20, Math.max(1, n)) : 8);
+  }
+
   @Public()
   @Get(':id')
   detail(@Param('id') id: string) {

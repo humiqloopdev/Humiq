@@ -1,4 +1,5 @@
 // src/components/ui/auth/landing-page.tsx
+import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import {
   ArrowRight, BarChart3, Check, FileText, Mail, Mic, ShieldCheck, Sparkles, Target,
@@ -9,7 +10,7 @@ import { HeroBackground } from '@/components/ui/landing/hero-background';
 import { IntroPlayer } from '@/components/ui/landing/intro-player';
 import { FlowShowcase } from '@/components/ui/landing/flow-showcase';
 import { AssessmentFunnel } from '@/components/ui/landing/assessment-funnel';
-import { LatestJobsSection } from '@/components/ui/recruitment/latest-jobs';
+import { PublicFooter } from '@/components/ui/landing/public-footer';
 
 const FEATURES = [
   { icon: <Sparkles size={22} />, title: 'AI-drafted interviews', desc: 'Turn a job description into questions and scoring criteria in minutes.' },
@@ -22,11 +23,13 @@ const FEATURES = [
   { icon: <Check size={22} />, title: 'Simple hiring flow', desc: 'From a job description to a ranked shortlist in one workspace.' },
 ];
 
-const PLANS = [
-  { name: 'Starter', price: '$299', per: '/mo', feats: ['3 active roles', 'Basic candidate pool', 'AI search', '90-day history'] },
-  { name: 'Pro', price: '$699', per: '/mo', feats: ['10 active roles', 'Full candidate pool', 'Advanced analytics', 'API access'], featured: true },
-  { name: 'Enterprise', price: 'Custom', per: '', feats: ['Unlimited roles', 'Dedicated support', 'SSO + custom config', 'Contract pricing'] },
-];
+/** Pro is billed monthly or yearly (toggle). Enterprise is quoted, so it has no price. */
+const PRO_PRICES = {
+  monthly: { amount: '$29.99', per: '/ month', billed: 'Billed monthly' },
+  yearly: { amount: '$299', per: '/ year', billed: 'Billed yearly' },
+} as const;
+const PRO_FEATS = ['10 active roles', 'Full candidate pool', 'Advanced analytics', 'API access'];
+const ENTERPRISE_FEATS = ['Unlimited roles', 'Dedicated support', 'SSO + custom config', 'Contract pricing'];
 
 const FAQ = [
   { q: 'Can it interview for non-technical roles?', a: 'Yes. Questions can be behavioural, situational or role-specific, and the AI interviewer adapts its follow-ups to the answers it hears.' },
@@ -37,6 +40,7 @@ const FAQ = [
 
 export function LandingPage() {
   const navigate = useNavigate();
+  const [cycle, setCycle] = useState<'monthly' | 'yearly'>('monthly');
   const hireWithAi = () => navigate({ to: '/signup', search: { role: 'employer' } });
   const takeInterview = () => navigate({ to: '/signup', search: { role: 'candidate' } });
 
@@ -65,8 +69,6 @@ export function LandingPage() {
         <AssessmentFunnel />
 
         <FlowShowcase />
-
-        <LatestJobsSection />
 
         {/* Reports */}
         <section className="py-20 px-5 sm:px-8 bg-navy text-white">
@@ -110,20 +112,50 @@ export function LandingPage() {
               <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-navy">Simple plans for employers</h2>
               <p className="mt-3 text-gray-500">Candidates always use Humiq Loop for free. Employers start with a 14-day free trial.</p>
             </div>
-            <div className="mt-10 grid md:grid-cols-3 gap-6">
-              {PLANS.map((p) => (
-                <div key={p.name} className={`rounded-3xl p-7 border ${p.featured ? 'border-green shadow-xl ring-2 ring-green/20 bg-white' : 'border-gray-100 shadow-card bg-white'}`}>
-                  {p.featured
-                    ? <span className="inline-block mb-3 rounded-full bg-green text-white text-xs font-bold px-3 py-1">Most popular</span>
-                    : <span className="block mb-3 h-[26px]" aria-hidden />}
-                  <h3 className="font-display text-xl font-extrabold text-navy">{p.name}</h3>
-                  <div className="mt-2"><span className="font-display text-4xl font-extrabold text-navy">{p.price}</span><span className="text-gray-400">{p.per}</span></div>
-                  <ul className="mt-5 space-y-2.5">
-                    {p.feats.map((f) => <li key={f} className="flex items-center gap-2 text-sm text-gray-600"><Check size={16} className="text-green shrink-0" /> {f}</li>)}
-                  </ul>
-                  <div className="mt-6"><Btn v={p.featured ? 'primary' : 'outline'} block onClick={hireWithAi}>Start free trial</Btn></div>
+            <div className="mt-10 grid md:grid-cols-2 gap-6 max-w-4xl mx-auto">
+              {/* Pro: Monthly / Yearly toggle, large price, checklist */}
+              <div className="rounded-3xl p-7 border border-green shadow-xl ring-2 ring-green/20 bg-gradient-to-b from-green-xlt/60 to-white">
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="font-display text-xl font-extrabold text-navy">Humiq Pro</h3>
+                  <span className="rounded-full bg-green text-white text-xs font-bold px-3 py-1">Most popular</span>
                 </div>
-              ))}
+                <div role="group" aria-label="Billing period" className="mt-5 inline-flex rounded-full bg-gray-100 p-1">
+                  {(['monthly', 'yearly'] as const).map((k) => (
+                    <button key={k} type="button" aria-pressed={cycle === k} onClick={() => setCycle(k)}
+                      className={`rounded-full px-5 py-1.5 text-sm font-semibold transition-colors cursor-pointer ${cycle === k ? 'bg-white text-navy shadow-card' : 'text-gray-500 hover:text-navy'}`}>
+                      {k === 'monthly' ? 'Monthly' : 'Yearly'}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-6 flex items-baseline gap-2">
+                  <span className="font-display text-5xl font-extrabold text-navy">{PRO_PRICES[cycle].amount}</span>
+                  <span className="text-lg text-gray-500">{PRO_PRICES[cycle].per}</span>
+                </div>
+                <p className="text-sm text-gray-400 mt-1">{PRO_PRICES[cycle].billed}</p>
+                <p className="mt-5 text-gray-600">Run AI interviews for every open role, with a full candidate pool and reports.</p>
+                <ul className="mt-6 space-y-3 border-t border-gray-100 pt-6">
+                  {PRO_FEATS.map((f) => <li key={f} className="flex items-center gap-2.5 text-gray-700"><Check size={18} className="text-green shrink-0" /> {f}</li>)}
+                </ul>
+                <div className="mt-8"><Btn v="primary" block onClick={hireWithAi}>Start free trial</Btn></div>
+              </div>
+
+              {/* Enterprise: quoted, unchanged content */}
+              <div className="rounded-3xl p-7 border border-gray-100 shadow-card bg-white">
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="font-display text-xl font-extrabold text-navy">Enterprise</h3>
+                </div>
+                {/* Same height as the Pro billing toggle, so both prices sit on one line */}
+                <div className="mt-5 h-[38px]" aria-hidden />
+                <div className="mt-6 flex items-baseline gap-2">
+                  <span className="font-display text-5xl font-extrabold text-navy">Custom</span>
+                </div>
+                <p className="text-sm text-gray-400 mt-1">Tailored to your organization</p>
+                <p className="mt-5 text-gray-600">For larger teams that need scale, security and contract terms.</p>
+                <ul className="mt-6 space-y-3 border-t border-gray-100 pt-6">
+                  {ENTERPRISE_FEATS.map((f) => <li key={f} className="flex items-center gap-2.5 text-gray-700"><Check size={18} className="text-green shrink-0" /> {f}</li>)}
+                </ul>
+                <div className="mt-8"><Btn v="outline" block onClick={() => navigate({ to: '/contact' })}>Contact us</Btn></div>
+              </div>
             </div>
           </div>
         </section>
@@ -155,12 +187,7 @@ export function LandingPage() {
           </div>
         </section>
 
-        <footer className="px-5 sm:px-8 py-8 bg-navy-dk text-white/60 text-sm">
-          <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
-            <span className="rounded-lg bg-white px-3 py-1.5"><img src="/logo.png" alt="Humiq Loop - AI Interview Platform" className="h-8 w-auto" /></span>
-            <span>© {new Date().getFullYear()} Humiq Loop. All rights reserved.</span>
-          </div>
-        </footer>
+        <PublicFooter />
       </div>
     </div>
   );

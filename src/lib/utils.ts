@@ -35,7 +35,7 @@ export function apiErrorMessage(err: unknown, fallback = 'Something went wrong')
   // No response at all: the API is down, or the browser blocked the call (CORS when the page is opened from an unlisted address).
   if (e && !e.response && e.request && e.message === 'Network Error') {
     return import.meta.env.DEV
-      ? 'Cannot reach the server. Make sure the API is running and open the app at http://localhost:5174.'
+      ? 'Cannot reach the server. Make sure the API is running (see the README) and that VITE_API_URL points at it.'
       : 'Cannot reach the server. Please check your connection and try again. If you opened this page by IP address or http://, use the official https:// address.';
   }
   const data = e?.response?.data;

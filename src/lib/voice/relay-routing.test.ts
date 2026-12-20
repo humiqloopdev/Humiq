@@ -6,10 +6,10 @@ describe('relay routing (single Gemini relay)', () => {
     expect(resolveRelayUrl({ relayUrl: 'ws://localhost:8768' })).toBe('ws://localhost:8768');
   });
 
-  it('falls back to the local Gemini relay port when nothing is configured', () => {
-    expect(resolveRelayUrl({})).toBe('ws://localhost:8768');
+  it('falls back to the relay port on the machine the page was opened from when nothing is configured', () => {
+    expect(resolveRelayUrl({})).toBe(`ws://${window.location.hostname}:8768`);
     expect(resolveRelayUrl({ browserProtocol: 'http:', browserHost: 'localhost:5174' })).toBe('ws://localhost:8768');
-    expect(resolveRelayUrl({ browserProtocol: 'http:', browserHost: '127.0.0.1:5174' })).toBe('ws://localhost:8768');
+    expect(resolveRelayUrl({ browserProtocol: 'http:', browserHost: '127.0.0.1:5174' })).toBe('ws://127.0.0.1:8768');
   });
 
   it('uses a same-origin proxy path (wss on https) when hosted remotely', () => {

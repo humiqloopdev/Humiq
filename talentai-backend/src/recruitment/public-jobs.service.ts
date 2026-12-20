@@ -5,7 +5,7 @@ import type { Request, Response } from 'express';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { isOpenForApplications } from './job-input';
 import { classifyImpression, isBotUserAgent } from './recruitment.util';
-import { buildFacets, parseFilters, passes, searchTerms, sortJobs, summarize } from './job-search';
+import { buildFacets, parseFilters, passes, popularTitles, searchTerms, sortJobs, summarize } from './job-search';
 import { shapeJob, type JobRow } from './shape';
 
 export interface PublicJobQuery {
@@ -97,6 +97,12 @@ export class PublicJobsService {
         locations: [...new Set(rows.map((r) => r.location).filter((x): x is string => !!x))].sort(),
       },
     };
+  }
+
+  /** Open job count plus the most common job titles, for the home page tags. Counts come from live published jobs only. */
+  async popular(limit = 8) {
+    const rows = await this.prisma.job.findMany({ where: openWhere(), select: { title: true } });
+    return { total: rows.length, titles: popularTitles(rows.map((r) => r.title), limit) };
   }
 
   async detail(id: string) {

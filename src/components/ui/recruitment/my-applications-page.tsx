@@ -1,6 +1,6 @@
 // src/components/ui/recruitment/my-applications-page.tsx
-import { useState } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { Award, Briefcase, Building2, MapPin, PlayCircle, Undo2 } from 'lucide-react';
 import { Alert, Btn, EmptyState, Modal, Tabs } from '@/components/ui/common';
 import { CandidateShell } from '@/components/ui/layout';
@@ -11,6 +11,7 @@ import { apiErrorMessage } from '@/lib/utils';
 import { AppStatusBadge, APP_STATUS_LABEL, ConfirmDialog, EMPLOYMENT_LABEL, fmtDate, fmtDateTime, InterviewBadge, PageHeader, Skeleton, WORK_MODE_LABEL } from './recruitment-parts';
 import { ScorecardView } from './scorecard-view';
 import { useAuthStore } from '@/store/authStore';
+import { hasSeenInterviewIntro, introUrl } from '@/lib/interview-intro';
 
 type View = 'applications' | 'upcoming' | 'completed' | 'scorecards';
 
@@ -19,7 +20,10 @@ const isUpcoming = (a: MyApplication) => !CLOSED.includes(a.status) && ['NOT_STA
 
 export function MyApplicationsPage() {
   const navigate = useNavigate();
+  const router = useRouter();
   const user = useAuthStore((s) => s.user);
+  const { start: startParam } = useSearch({ strict: false }) as { start?: string };
+  const autoStarted = useRef(false);
   const [view, setView] = useState<View>('applications');
   const [scorecardFor, setScorecardFor] = useState<MyApplication | null>(null);
   const [withdrawing, setWithdrawing] = useState<MyApplication | null>(null);
@@ -37,6 +41,8 @@ export function MyApplicationsPage() {
   const rows = lists[view];
 
   const begin = async (a: MyApplication) => {
+    // First interview ever: show the "How it works" tour, which comes back here and starts this application's interview.
+    if (!hasSeenInterviewIntro(user?.id)) { router.history.push(introUrl(`/candidate/recruitment/applications?start=${a.id}`)); return; }
     try {
       const { sessionId } = await start.mutateAsync(a.id);
       void navigate({ to: '/i/session/$sessionId', params: { sessionId }, search: { preview: undefined } });
@@ -44,6 +50,16 @@ export function MyApplicationsPage() {
       toast.error(apiErrorMessage(e));
     }
   };
+
+  // Returning from the tour with ?start=<applicationId>: start that interview once the list has loaded.
+  useEffect(() => {
+    if (!startParam || !data || autoStarted.current) return;
+    autoStarted.current = true;
+    void navigate({ to: '/candidate/recruitment/applications', replace: true });
+    const a = data.find((x) => x.id === startParam);
+    if (a && isUpcoming(a)) void begin(a);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startParam, data]);
 
   const empty: Record<View, [string, string]> = {
     applications: ['No applications yet', 'Browse open jobs and apply. Your applications and their status appear here.'],

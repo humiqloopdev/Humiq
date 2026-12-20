@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildInviteEmail } from './invite-email';
 
-const input = { name: 'Asha Rao', company: 'ABC Technologies', interviewTitle: 'Frontend Developer Interview', url: 'http://localhost:5174/i/invite/abc123' };
+const input = { name: 'Asha Rao', company: 'ABC Technologies', interviewTitle: 'Frontend Developer Interview', url: 'https://app.example.test/i/invite/abc123' };
 
 describe('buildInviteEmail', () => {
   it('uses the interview title alone as the subject, without the company name', () => {
@@ -31,7 +31,7 @@ describe('buildInviteEmail', () => {
       'You have been invited to attend the interview for Frontend Developer Interview.',
       '',
       'Please use the following link to attend your interview:',
-      'http://localhost:5174/i/invite/abc123',
+      'https://app.example.test/i/invite/abc123',
       '',
       'Please complete your interview using the above link.',
       '',
@@ -41,7 +41,7 @@ describe('buildInviteEmail', () => {
   });
 
   it('puts the link in the HTML version as an anchor', () => {
-    expect(buildInviteEmail(input).html).toContain('<a href="http://localhost:5174/i/invite/abc123">http://localhost:5174/i/invite/abc123</a>');
+    expect(buildInviteEmail(input).html).toContain('<a href="https://app.example.test/i/invite/abc123">https://app.example.test/i/invite/abc123</a>');
   });
 
   it('escapes HTML in names and titles', () => {

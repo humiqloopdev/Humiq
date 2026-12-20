@@ -220,6 +220,8 @@ export interface JobFacets {
 }
 
 export interface PublicJobList extends Paged<PublicJob> { facets: JobFacets }
+/** Open job count and the most common job titles, for the home page. */
+export interface PopularJobs { total: number; titles: { title: string; count: number }[] }
 
 export interface MyApplication {
   id: string;
@@ -296,6 +298,7 @@ export const getAnalytics = async (jobId: string | null, days: number) => (await
 /* ── Public job board ────────────────────────────────────── */
 export const searchJobs = async (params: Record<string, string | number | undefined>) => (await http.get<PublicJobList>(P, { params })).data;
 export const getPublicJob = async (id: string) => (await http.get<PublicJobDetail>(`${P}/${id}`)).data;
+export const getPopularJobs = async (limit = 8) => (await http.get<PopularJobs>(`${P}/popular`, { params: { limit } })).data;
 export const trackImpression = async (id: string) => (await http.post<{ counted: boolean }>(`${P}/${id}/impression`)).data;
 
 /* ── Candidate ───────────────────────────────────────────── */

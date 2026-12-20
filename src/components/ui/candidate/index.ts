@@ -17,3 +17,4 @@ export * from './interview-intro';
 export * from './open-interviews-page';
 export * from './open-interview-detail-page';
 export * from './settings-page';
+export * from './interview-intro-tour';

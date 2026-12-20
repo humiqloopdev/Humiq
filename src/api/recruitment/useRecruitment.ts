@@ -63,6 +63,7 @@ export const useAnalytics = (jobId: string | null, days: number) => useQuery({ q
 
 /* Public + candidate */
 export const useJobBoard = (params: Params) => useQuery({ queryKey: [...rk.board, params], queryFn: () => Api.searchJobs(params), placeholderData: keepPreviousData });
+export const usePopularJobs = () => useQuery({ queryKey: [...rk.board, 'popular'], queryFn: () => Api.getPopularJobs(8), staleTime: 60_000 });
 export const usePublicJob = (id: string) => useQuery({ queryKey: [...rk.board, 'job', id], queryFn: () => Api.getPublicJob(id), retry: false });
 export const useApplyPrefill = (enabled: boolean) => useQuery({ queryKey: ['rec', 'prefill'], queryFn: Api.getApplyPrefill, enabled });
 export const useJobApplyStatus = (jobId: string, enabled: boolean) => useQuery({ queryKey: ['rec', 'apply-status', jobId], queryFn: () => Api.getJobApplyStatus(jobId), enabled });

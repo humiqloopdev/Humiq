@@ -1,7 +1,7 @@
 // src/routes/index.tsx
 import { createFileRoute } from '@tanstack/react-router';
-import { LandingPage } from '@/components/ui/auth/landing-page';
+import { HomePage } from '@/components/ui/auth/home-page';
 
 export const Route = createFileRoute('/')({
-  component: LandingPage,
+  component: HomePage,
 });

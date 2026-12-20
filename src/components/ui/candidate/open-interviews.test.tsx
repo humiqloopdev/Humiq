@@ -5,9 +5,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useToastStore } from '@/store/toastStore';
 
 const navigate = vi.fn();
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate, Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
+const historyPush = vi.fn();
+vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate, useRouter: () => ({ history: { push: historyPush } }), Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
 vi.mock('@/components/ui/layout', () => ({ CandidateShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
-vi.mock('@/store/authStore', () => ({ useAuthStore: (sel: (s: unknown) => unknown) => sel({ user: { email: 'me@example.com' } }) }));
+vi.mock('@/store/authStore', () => ({ useAuthStore: (sel: (s: unknown) => unknown) => sel({ user: { id: 'u-1', email: 'me@example.com' } }) }));
 
 const api = { listOpenInterviews: vi.fn(), getOpenInterview: vi.fn(), attendOpenInterview: vi.fn() };
 vi.mock('@/api/aiInterviews/openInterviewsApi', () => ({
@@ -31,7 +32,8 @@ const wrap = (ui: React.ReactElement) => render(<QueryClientProvider client={new
 const chip = (name: string) => screen.getAllByText(name).find((e) => e.className.includes('rounded-full'))!;
 const toasts = () => useToastStore.getState().toasts.map((t) => t.message);
 
-beforeEach(() => { vi.clearAllMocks(); useToastStore.setState({ toasts: [] }); });
+// These tests cover attending; the first-time "How it works" tour has its own test below, so mark it as already seen here.
+beforeEach(() => { vi.clearAllMocks(); useToastStore.setState({ toasts: [] }); localStorage.setItem('humiq.interviewIntroSeen.u-1', '1'); });
 
 describe('Open Interviews listing', () => {
   it('shows each interview with the details the spec asks for', async () => {
@@ -95,6 +97,16 @@ describe('Open Interviews listing', () => {
 });
 
 describe('Interview details + attend', () => {
+  it('first interview ever: shows the "How it works" tour instead of starting, and comes back to this interview', async () => {
+    localStorage.removeItem('humiq.interviewIntroSeen.u-1');
+    api.getOpenInterview.mockResolvedValue(detail());
+    wrap(<OpenInterviewDetailPage interviewId="i1" />);
+    await screen.findByLabelText('Email address');
+    await userEvent.click(screen.getByRole('button', { name: /attend interview/i }));
+    expect(historyPush).toHaveBeenCalledWith('/candidate/how-it-works?next=%2Fcandidate%2Fopen-interviews%2Fi1');
+    expect(api.attendOpenInterview).not.toHaveBeenCalled();
+  });
+
   it('shows the full details before the candidate starts', async () => {
     api.getOpenInterview.mockResolvedValue(detail());
     wrap(<OpenInterviewDetailPage interviewId="i1" />);

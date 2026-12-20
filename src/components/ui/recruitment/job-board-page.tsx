@@ -168,11 +168,14 @@ function RowsSkeleton() {
 }
 
 /* ── Page ────────────────────────────────────────────────── */
-export function JobBoardPage({ mode }: { mode: BoardMode }) {
-  const [search, setSearch] = useState('');
+/** Starting values from the URL, e.g. when the home page search opens this screen. */
+export interface JobBoardInitial { search?: string; location?: string; workMode?: string }
+
+export function JobBoardPage({ mode, initial }: { mode: BoardMode; initial?: JobBoardInitial }) {
+  const [search, setSearch] = useState(initial?.search ?? '');
   const [skills, setSkills] = useState('');
-  const [location, setLocation] = useState('');
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [location, setLocation] = useState(initial?.location ?? '');
+  const [filters, setFilters] = useState<Filters>(() => ({ ...NO_FILTERS, workMode: initial?.workMode ? [initial.workMode] : [] }));
   const [sort, setSort] = useState<string>('relevance');
   const [page, setPage] = useState(1);
   const [filtersOpen, setFiltersOpen] = useState(false);

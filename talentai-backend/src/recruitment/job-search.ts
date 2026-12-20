@@ -138,3 +138,17 @@ export function summarize(description: string, max = 170): string {
   const flat = description.replace(/\s+/g, ' ').trim();
   return flat.length <= max ? flat : `${flat.slice(0, max).replace(/\s+\S*$/, '')}…`;
 }
+
+/** Groups job titles that differ only by case or spacing, and returns the most common ones with their counts. */
+export function popularTitles(titles: string[], limit = 8): { title: string; count: number }[] {
+  const groups = new Map<string, { title: string; count: number }>();
+  for (const raw of titles) {
+    const title = raw.replace(/\s+/g, ' ').trim();
+    if (!title) continue;
+    const key = title.toLowerCase();
+    const g = groups.get(key);
+    if (g) g.count += 1;
+    else groups.set(key, { title, count: 1 }); // the first spelling seen is the one shown
+  }
+  return [...groups.values()].sort((a, b) => b.count - a.count || a.title.localeCompare(b.title)).slice(0, Math.max(0, limit));
+}

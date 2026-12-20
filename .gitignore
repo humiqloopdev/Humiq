@@ -6,6 +6,8 @@ dist-ssr
 .env.*
 !.env.example
 !**/.env.example
+!.env.*.example
+!**/.env.*.example
 *.log
 
 # Editor

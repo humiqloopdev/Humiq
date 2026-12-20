@@ -5,6 +5,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { ArrowLeft, Briefcase, Building2, Calendar, Clock, GraduationCap, MapPin, Users, Wallet } from 'lucide-react';
 import { Btn, Card, EmptyState } from '@/components/ui/common';
 import { CandidateShell, PublicNav } from '@/components/ui/layout';
+import { PublicFooter } from '@/components/ui/landing/public-footer';
 import { useJobApplyStatus, usePublicJob } from '@/api/recruitment/useRecruitment';
 import { trackImpression, type PublicJob } from '@/api/recruitment/recruitmentApi';
 import { useAuthStore } from '@/store/authStore';
@@ -23,6 +24,7 @@ export function Frame({ mode, wide, children }: { mode: BoardMode; wide?: boolea
     <div className="min-h-screen bg-gray-50">
       <PublicNav />
       <main className="pt-20"><div className={cn('mx-auto p-4 sm:p-6 lg:p-8 page-enter', wide ? 'max-w-7xl' : 'max-w-5xl')}>{children}</div></main>
+      <PublicFooter />
     </div>
   );
 }

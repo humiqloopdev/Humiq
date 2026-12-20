@@ -22,6 +22,7 @@ import { LlmModule } from './llm/llm.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { RecruitmentModule } from './recruitment/recruitment.module';
+import { ContactModule } from './contact/contact.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { RecruitmentModule } from './recruitment/recruitment.module';
     OnboardingModule,
     NotificationsModule,
     RecruitmentModule,
+    ContactModule,
   ],
   providers: [
     // Every route requires a valid Auth.js session unless annotated @Public().

@@ -1,7 +1,7 @@
 // src/components/ui/candidate/open-interview-detail-page.tsx
 // Everything a candidate needs to know before starting, plus the email check and the Attend button.
 import { useRef, useState } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 import { ArrowLeft, Info } from 'lucide-react';
 import { Alert, Badge, Btn, Card, EmptyState, Input, LoadingState } from '@/components/ui/common';
 import { CandidateShell } from '@/components/ui/layout';
@@ -9,6 +9,7 @@ import { useAttendOpenInterview, useOpenInterview } from '@/api/aiInterviews/use
 import { useAuthStore } from '@/store/authStore';
 import { toast } from '@/store/toastStore';
 import { apiErrorMessage } from '@/lib/utils';
+import { hasSeenInterviewIntro, introUrl } from '@/lib/interview-intro';
 import { MetaRow, SkillChips } from './open-interviews-page';
 
 export const DUPLICATE_MESSAGE = 'You already taken the interview';
@@ -18,7 +19,9 @@ export const isValidEmail = (v: string) => /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.tes
 
 export function OpenInterviewDetailPage({ interviewId }: { interviewId: string }) {
   const navigate = useNavigate();
+  const router = useRouter();
   const userEmail = useAuthStore((s) => s.user?.email ?? '');
+  const userId = useAuthStore((s) => s.user?.id);
   const { data: i, isLoading, isError } = useOpenInterview(interviewId);
   const attend = useAttendOpenInterview();
   const [email, setEmail] = useState(userEmail);
@@ -30,6 +33,7 @@ export function OpenInterviewDetailPage({ interviewId }: { interviewId: string }
   const onAttend = async () => {
     setTouched(true);
     if (emailError || inFlight.current) return;
+    if (!hasSeenInterviewIntro(userId)) { router.history.push(introUrl(`/candidate/open-interviews/${interviewId}`)); return; }
     inFlight.current = true;
     try {
       const { sessionId } = await attend.mutateAsync({ id: interviewId, email: email.trim() });

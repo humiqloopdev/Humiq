@@ -1,7 +1,7 @@
 // src/components/ui/recruitment/apply-page.tsx
 // Candidate application form -> confirmation -> start the AI interview.
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 import { ArrowLeft, CheckCircle2, FileUp, Sparkles } from 'lucide-react';
 import { Alert, Btn, Card, Input, Textarea } from '@/components/ui/common';
 import { CandidateShell } from '@/components/ui/layout';
@@ -10,6 +10,8 @@ import type { MyApplication } from '@/api/recruitment/recruitmentApi';
 import { toast } from '@/store/toastStore';
 import { apiErrorMessage } from '@/lib/utils';
 import { PageHeader, Skeleton, SkillInput } from './recruitment-parts';
+import { useAuthStore } from '@/store/authStore';
+import { hasSeenInterviewIntro, introUrl } from '@/lib/interview-intro';
 
 interface Form { fullName: string; email: string; phone: string; totalExperience: string; currentCompany: string; currentDesignation: string; skills: string[]; coverNote: string }
 type Errors = Partial<Record<keyof Form | 'resume', string>>;
@@ -33,6 +35,8 @@ function validate(f: Form, resume: File | null, hasProfileResume: boolean): Erro
 
 export function ApplyPage({ jobId }: { jobId: string }) {
   const navigate = useNavigate();
+  const router = useRouter();
+  const userId = useAuthStore((s) => s.user?.id);
   const job = usePublicJob(jobId);
   const prefill = useApplyPrefill(true);
   const status = useJobApplyStatus(jobId, true);
@@ -72,6 +76,7 @@ export function ApplyPage({ jobId }: { jobId: string }) {
   };
 
   const takeInterview = async (applicationId: string) => {
+    if (!hasSeenInterviewIntro(userId)) { router.history.push(introUrl(`/candidate/recruitment/applications?start=${applicationId}`)); return; }
     try {
       const { sessionId } = await startInterview.mutateAsync(applicationId);
       void navigate({ to: '/i/session/$sessionId', params: { sessionId }, search: { preview: undefined } });

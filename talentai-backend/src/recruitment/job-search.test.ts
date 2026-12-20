@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildFacets, cityOf, parseFilters, passes, relevance, sortJobs, summarize, type SearchableJob } from './job-search';
+import { buildFacets, cityOf, parseFilters, passes, popularTitles, relevance, sortJobs, summarize, type SearchableJob } from './job-search';
 
 const NOW = new Date('2026-06-20T12:00:00Z').getTime();
 const daysAgo = (d: number) => new Date(NOW - d * 86_400_000);
@@ -74,5 +74,31 @@ describe('summarize', () => {
   it('shortens at a word boundary', () => {
     expect(summarize('word '.repeat(100), 20).endsWith('…')).toBe(true);
     expect(summarize('short text')).toBe('short text');
+  });
+});
+
+describe('popularTitles', () => {
+  it('counts each title and sorts the most common first', () => {
+    const r = popularTitles(['Business Analyst', 'Data Analyst', 'Business Analyst', 'Business Analyst', 'Data Analyst', 'Designer']);
+    expect(r).toEqual([
+      { title: 'Business Analyst', count: 3 },
+      { title: 'Data Analyst', count: 2 },
+      { title: 'Designer', count: 1 },
+    ]);
+  });
+
+  it('treats titles that differ only by case or spacing as one title', () => {
+    const r = popularTitles(['Business Analyst', 'business  analyst ', 'BUSINESS ANALYST']);
+    expect(r).toEqual([{ title: 'Business Analyst', count: 3 }]);
+  });
+
+  it('respects the limit and ignores empty titles', () => {
+    const r = popularTitles(['A', 'B', 'C', '   ', ''], 2);
+    expect(r).toHaveLength(2);
+    expect(popularTitles(['A'], 0)).toEqual([]);
+  });
+
+  it('returns nothing when there are no jobs', () => {
+    expect(popularTitles([])).toEqual([]);
   });
 });

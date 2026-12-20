@@ -6,6 +6,8 @@ export interface MailMessage {
   subject: string;
   text: string;
   html?: string;
+  /** When set, replies go here instead of the sending account (used by the contact form). */
+  replyTo?: string;
 }
 
 export interface MailResult {
@@ -53,7 +55,7 @@ export class MailService {
     const from = process.env.SMTP_FROM?.trim() || process.env.SMTP_USER?.trim();
     if (!from) return { sent: false, error: 'Email service is not configured. Set SMTP_FROM in the backend environment.' };
     try {
-      await this.transport().sendMail({ from, to: message.to, subject: message.subject, text: message.text, html: message.html });
+      await this.transport().sendMail({ from, to: message.to, subject: message.subject, text: message.text, html: message.html, replyTo: message.replyTo });
       return { sent: true };
     } catch (e) {
       const err = e as Error & { code?: string; responseCode?: number };

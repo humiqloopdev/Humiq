@@ -6,8 +6,9 @@ export default () => ({
   apiPrefix: process.env.API_PREFIX || 'api',
   apiVersion: process.env.API_VERSION || 'v1',
   // Public address of the web app; used to build the interview links that go into invitation emails.
-  frontendUrl: (process.env.FRONTEND_URL || 'http://localhost:5174').replace(/\/+$/, ''),
-  corsOrigins: (process.env.CORS_ORIGINS || 'http://localhost:3000').split(',').map((s) => s.trim()),
+  // No built-in addresses: set these in .env (development) or the server environment (production).
+  frontendUrl: (process.env.FRONTEND_URL || '').replace(/\/+$/, ''),
+  corsOrigins: (process.env.CORS_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean),
 
   database: {
     url: process.env.DATABASE_URL,
@@ -15,7 +16,7 @@ export default () => ({
 
   auth: {
     secret: process.env.AUTH_SECRET,
-    url: process.env.AUTH_URL || 'http://localhost:4000/api/auth',
+    url: process.env.AUTH_URL || '',
     trustHost: (process.env.AUTH_TRUST_HOST || 'true') === 'true',
   },
 

@@ -94,7 +94,16 @@ function isLocalBrowserHost(browserHost?: string): boolean {
   );
 }
 
-/** The configured relay URL, else a same-origin proxy path when hosted remotely, else the local default. */
+/**
+ * The relay on the page's own machine. Used only when the page is opened locally and no relay URL is set,
+ * so it resolves to the same address the page was opened from (no fixed host name in the code).
+ */
+function localRelayUrl(browserHost?: string): string {
+  const pageHost = (browserHost ?? (typeof window !== "undefined" ? window.location.host : "")).replace(/:\d+$/, "");
+  return `ws://${pageHost}:${DEFAULT_RELAY_PORT}`;
+}
+
+/** The configured relay URL, else a same-origin proxy path when hosted remotely, else the relay on this machine. */
 export function resolveRelayUrl(options: RelayUrlOptions): string {
   const shouldUseSameOriginProxy =
     !!options.browserProtocol &&
@@ -106,7 +115,7 @@ export function resolveRelayUrl(options: RelayUrlOptions): string {
     (shouldUseSameOriginProxy
       ? deriveUrlFromBrowser(options.browserProtocol, options.browserHost)
       : null) ||
-    `ws://localhost:${DEFAULT_RELAY_PORT}`
+    localRelayUrl(options.browserHost)
   );
 }
 

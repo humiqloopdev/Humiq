@@ -5,6 +5,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+import { findProdUrlProblems } from './config/prod-urls';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -12,10 +13,10 @@ async function bootstrap() {
 
   app.use(cookieParser());
 
-  // Refuse to start in production with localhost left in the public-facing settings.
+  // Refuse to start in production unless the public-facing URLs are set, are https and do not point at this machine.
   if (process.env.NODE_ENV === 'production') {
-    const offenders = (['FRONTEND_URL', 'CORS_ORIGINS', 'AUTH_URL'] as const).filter((k) => !process.env[k] || /localhost|127\.0\.0\.1/.test(process.env[k]!));
-    if (offenders.length) throw new Error(`Production config points at localhost or is unset: ${offenders.join(', ')}`);
+    const problems = findProdUrlProblems(process.env);
+    if (problems.length) throw new Error(`Production URL mapping is wrong: ${problems.join('; ')}`);
   }
 
   // Global prefix + version are env-driven (API_PREFIX / API_VERSION) so the
@@ -49,6 +50,6 @@ async function bootstrap() {
   const port = config.get<number>('port')!;
   await app.listen(port);
   // eslint-disable-next-line no-console
-  console.log(`Humiq Loop API running on http://localhost:${port}/${prefix}  (docs: /${prefix}/docs)`);
+  console.log(`Humiq Loop API listening on port ${port} under /${prefix}  (docs: /${prefix}/docs)`);
 }
 bootstrap();
