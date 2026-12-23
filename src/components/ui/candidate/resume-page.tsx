@@ -1,8 +1,9 @@
 // src/components/ui/candidate/resume-page.tsx
-import { useRef, useState } from 'react';
-import { FileText, Upload, CheckCircle2, Clock, AlertCircle } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Download, Eye, FileText, Upload, CheckCircle2, Clock, AlertCircle } from 'lucide-react';
 import { Alert, Badge, Btn, Card, EmptyState, LoadingState, Tag } from '@/components/ui/common';
 import { CandidateShell } from '@/components/ui/layout';
+import { CandidateAPI } from '@/api/candidate';
 import { apiErrorMessage, useParsedResume, useProfile, useUploadResume } from '@/api/candidate/useCandidateQueries';
 import { formatShortDate } from '@/lib/utils';
 
@@ -11,10 +12,29 @@ const MAX_BYTES = 5 * 1024 * 1024;
 export function ResumePage() {
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
+  const [fileUrl, setFileUrl] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
   const { data: profile, isLoading, isError } = useProfile();
   const resume = profile?.resume ?? null;
   const { data: parsed } = useParsedResume(!!resume);
   const upload = useUploadResume();
+
+  // The file is fetched with the session cookie, so it is shown from a local object URL. Free it when the page or the file changes.
+  useEffect(() => () => { if (fileUrl) URL.revokeObjectURL(fileUrl); }, [fileUrl]);
+
+  const viewResume = async () => {
+    setOpening(true);
+    setError('');
+    try {
+      setFileUrl(URL.createObjectURL(await CandidateAPI.getResumeFile()));
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Could not open your resume'));
+    } finally {
+      setOpening(false);
+    }
+  };
+
+  const isPdf = !!resume && /\.pdf$/i.test(resume.file_name);
 
   const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -62,9 +82,32 @@ export function ResumePage() {
                   {status === 'pending' && <Badge v="amber"><Clock size={10} /> Parsing pending</Badge>}
                   {status === 'failed' && <Badge v="red"><AlertCircle size={10} /> Parsing failed</Badge>}
                 </div>
+                <div className="flex flex-wrap gap-2 mt-4">
+                  {!fileUrl && (
+                    <Btn v="navy" sz="sm" icon={<Eye size={14} />} loading={opening} onClick={viewResume}>View resume</Btn>
+                  )}
+                  {fileUrl && (
+                    <>
+                      <a href={fileUrl} download={resume.file_name} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-600 hover:border-green hover:text-green">
+                        <Download size={14} /> Download
+                      </a>
+                      <Btn v="ghost" sz="sm" onClick={() => setFileUrl(null)}>Close preview</Btn>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
           </Card>
+
+          {fileUrl && (
+            <Card flat className="mb-6">
+              {isPdf ? (
+                <iframe title={`Preview of ${resume.file_name}`} src={fileUrl} className="w-full h-[70vh] rounded-xl border border-gray-100" />
+              ) : (
+                <p className="text-sm text-gray-500">Word documents can't be previewed in the browser. Use Download to open this file.</p>
+              )}
+            </Card>
+          )}
 
           <Card flat>
             <h4 className="font-bold text-navy text-sm mb-3">Extracted from your resume</h4>

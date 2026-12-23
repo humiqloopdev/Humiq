@@ -6,6 +6,7 @@ export * from './card';
 export * from './progress';
 export * from './feedback';
 export * from './toaster';
+export * from './app-dialog';
 export * from './modal';
 export * from './tabs';
 export * from './data-table';

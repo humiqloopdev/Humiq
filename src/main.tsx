@@ -6,7 +6,7 @@ import './index.css';
 import { routeTree } from './routeTree.gen';
 import { useAuthStore } from '@/store/authStore';
 import { queryClient } from '@/lib/queryClient';
-import { Toaster } from '@/components/ui/common';
+import { AppDialogHost, Toaster } from '@/components/ui/common';
 
 // Router instance — auth state is injected via context so route loaders/guards can read it.
 const router = createRouter({
@@ -37,6 +37,7 @@ ReactDOM.createRoot(rootElement).render(
     <QueryClientProvider client={queryClient}>
       <InnerApp />
       <Toaster />
+      <AppDialogHost />
     </QueryClientProvider>
   </React.StrictMode>
 );

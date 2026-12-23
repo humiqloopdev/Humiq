@@ -1,4 +1,5 @@
 // src/components/ui/employer/team-page.tsx
+import { confirmDialog } from '@/store/dialogStore';
 import { useState } from 'react';
 import { Trash2, UserPlus } from 'lucide-react';
 import { Alert, Badge, Btn, Card, Input, LoadingState } from '@/components/ui/common';
@@ -31,8 +32,8 @@ export function TeamPage() {
       })
       .catch((e) => { setNote(''); setError(apiErrorMessage(e)); });
 
-  const del = (id: string | number, label: string) => {
-    if (!window.confirm(`Remove ${label}?`)) return;
+  const del = async (id: string | number, label: string) => {
+    if (!(await confirmDialog(`Remove ${label}?`, { title: 'Remove member', confirmLabel: 'Remove', danger: true }))) return;
     remove.mutateAsync(id).then(() => setError('')).catch((e) => setError(apiErrorMessage(e)));
   };
 

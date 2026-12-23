@@ -1,4 +1,5 @@
 // src/components/ui/candidate/applications-page.tsx
+import { confirmDialog } from '@/store/dialogStore';
 import { useState } from 'react';
 import {
   Briefcase, Clock, CheckCircle2, XCircle, Eye, ChevronRight, Calendar,
@@ -57,8 +58,8 @@ export function ApplicationsPage() {
     { icon: <Eye size={20} />, value: String(count('offer_received')), label: 'Offers Received', delta: count('offer_received') ? 'Action needed!' : 'None yet', up: true, accent: 'amber' as const },
   ];
 
-  const onWithdraw = (id: string, title: string) => {
-    if (!window.confirm(`Withdraw your application for "${title}"?`)) return;
+  const onWithdraw = async (id: string, title: string) => {
+    if (!(await confirmDialog(`Withdraw your application for "${title}"?`, { title: 'Withdraw application', confirmLabel: 'Withdraw', danger: true }))) return;
     withdraw.mutateAsync(id).then(() => setError('')).catch((e) => setError(apiErrorMessage(e)));
   };
 
@@ -93,7 +94,8 @@ export function ApplicationsPage() {
                 <Btn v="navy" sz="sm" loading={respondOffer.isPending && respondOffer.variables?.id === o.id}
                   onClick={() => respond(respondOffer.mutateAsync({ id: o.id, accept: true }))}>Accept</Btn>
                 <Btn v="outline" sz="sm" disabled={respondOffer.isPending}
-                  onClick={() => window.confirm('Decline this offer?') && respond(respondOffer.mutateAsync({ id: o.id, accept: false }))}>Decline</Btn>
+                  onClick={() => void confirmDialog('Decline this offer?', { title: 'Decline offer', confirmLabel: 'Decline', danger: true })
+                    .then((ok) => { if (ok) return respond(respondOffer.mutateAsync({ id: o.id, accept: false })); })}>Decline</Btn>
               </div>
             </div>
           ))}

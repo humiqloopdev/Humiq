@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { RoomSession } from '@/api/aiInterviews/aiInterviewsApi';
+import { AppDialogHost } from '@/components/ui/common';
 
 // ── mocks ───────────────────────────────────────────────────────────
 type VoiceState = Record<string, unknown>;
@@ -62,7 +63,11 @@ beforeEach(() => {
   setVoice();
 });
 
-const renderRoom = (session = baseSession(), onDone = vi.fn()) => ({ onDone, ...render(<AiVoiceRoom session={session} onDone={onDone} />) });
+// The in-app dialog host is rendered alongside the room, as it is in main.tsx, so End opens a real dialog.
+const renderRoom = (session = baseSession(), onDone = vi.fn()) => ({
+  onDone,
+  ...render(<><AiVoiceRoom session={session} onDone={onDone} /><AppDialogHost /></>),
+});
 const submitBtn = () => screen.getByRole('button', { name: /submit code/i });
 
 // ── before the interview starts ─────────────────────────────────────
@@ -217,17 +222,17 @@ describe('toolbar controls', () => {
   });
 
   it('NEGATIVE: End -> Cancel keeps the interview running', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
     const { onDone } = renderRoom();
     await userEvent.click(screen.getByRole('button', { name: /end/i }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /cancel/i }));
     expect(voiceFns.disconnect).not.toHaveBeenCalled();
     expect(onDone).not.toHaveBeenCalled();
   });
 
-  it('End -> OK disconnects and finishes exactly once', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  it('End -> confirm disconnects and finishes exactly once', async () => {
     const { onDone } = renderRoom();
     await userEvent.click(screen.getByRole('button', { name: /end/i }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /end interview/i }));
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
     expect(voiceFns.disconnect).toHaveBeenCalledTimes(1);
   });

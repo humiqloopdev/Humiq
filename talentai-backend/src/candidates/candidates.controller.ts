@@ -4,10 +4,12 @@ import {
   Get,
   Patch,
   Post,
+  Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Response } from 'express';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -38,6 +40,12 @@ export class CandidatesController {
   @Patch('onboarding/step2')
   step2(@CurrentUser() user: AuthUser, @Body() dto: OnboardingStep2Dto) {
     return this.candidatesService.saveStep2(user.id, dto);
+  }
+
+  /** The resume the candidate uploaded, sent inline so the browser can display it. */
+  @Get('resume/file')
+  async resumeFile(@CurrentUser() user: AuthUser, @Res() res: Response) {
+    res.sendFile(await this.candidatesService.resumeFile(user.id));
   }
 
   @Post('resume')

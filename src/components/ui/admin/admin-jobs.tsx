@@ -1,4 +1,5 @@
 // src/components/ui/admin/admin-jobs.tsx
+import { promptDialog } from '@/store/dialogStore';
 import { useState } from 'react';
 import { Briefcase, ClipboardList, Zap } from 'lucide-react';
 import { Alert, Badge, Btn, Card, DataTable, LoadingState, MetricCard, SearchBar } from '@/components/ui/common';
@@ -17,10 +18,14 @@ export function AdminJobs() {
   const { data, isLoading, isError } = useAdminJobs({ q: search || undefined, moderation: moderation || undefined });
   const moderate = useModerateJob();
 
-  const act = (job: AdminJob, action: 'flag' | 'approve' | 'remove' | 'restore') => {
+  const act = async (job: AdminJob, action: 'flag' | 'approve' | 'remove' | 'restore') => {
     let note: string | undefined;
     if (action === 'remove' || action === 'flag') {
-      const reply = window.prompt(`${action === 'remove' ? 'Remove' : 'Flag'} "${job.title}". Reason (optional):`);
+      const reply = await promptDialog(`${action === 'remove' ? 'Remove' : 'Flag'} "${job.title}". Reason (optional):`, {
+        title: action === 'remove' ? 'Remove job' : 'Flag job',
+        confirmLabel: action === 'remove' ? 'Remove' : 'Flag',
+        danger: action === 'remove',
+      });
       if (reply === null) return;
       note = reply || undefined;
     }

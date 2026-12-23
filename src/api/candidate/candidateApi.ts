@@ -185,6 +185,10 @@ export const uploadResume = async (file: File): Res => {
   return wrap((await http.post('/candidates/me/resume', f, { headers: { 'Content-Type': 'multipart/form-data' } })).data);
 };
 
+/** The uploaded resume file itself, for viewing or downloading. */
+export const getResumeFile = async (): Promise<Blob> =>
+  (await http.get<Blob>('/candidates/me/resume/file', { responseType: 'blob' })).data;
+
 export const getResumeParseResult = async (): Res => {
   const { data: p } = await http.get('/candidates/me');
   if (!p.resumeUrl) throw { response: { status: 404, data: { detail: 'No resume uploaded.' } } };

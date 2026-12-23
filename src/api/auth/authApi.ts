@@ -65,12 +65,11 @@ export const logout = async (): Promise<AxiosResponse<void>> => {
 /** The backend has no per-device sessions, so signing out everywhere is the same as signing out. */
 export const logoutAll = logout;
 
-// Not built on the backend yet (no email service / OAuth credentials): these calls will return 404.
 export const forgotPassword = (email: string): Promise<AxiosResponse<{ detail: string }>> =>
-  http.post('/auth/password/reset/', { email });
+  http.post('/auth/password/reset', { email });
 
 export const resetPassword = (token: string, newPwd: string): Promise<AxiosResponse<{ detail: string }>> =>
-  http.post('/auth/password/reset/confirm/', { token, new_password: newPwd });
+  http.post('/auth/password/reset/confirm', { token, new_password: newPwd });
 
 export const googleOAuth = (accessToken: string): Promise<AxiosResponse<AuthSession>> =>
   http.post('/auth/google/', { access_token: accessToken });

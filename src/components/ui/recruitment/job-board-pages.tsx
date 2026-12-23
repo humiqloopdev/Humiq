@@ -1,5 +1,6 @@
 // src/components/ui/recruitment/job-board-pages.tsx
 // Candidate job board and job details. Used both on the public site (/jobs) and inside the candidate portal.
+import { confirmDialog } from '@/store/dialogStore';
 import { ReactNode, useEffect, useRef } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowLeft, Briefcase, Building2, Calendar, Clock, GraduationCap, MapPin, Users, Wallet } from 'lucide-react';
@@ -51,7 +52,7 @@ export function useApplyAction(jobId: string) {
     const target = `/candidate/recruitment/jobs/${jobId}/apply`;
     if (!user) { void navigate({ to: '/login', search: { redirect: target } }); return; }
     if (user.role !== 'candidate') {
-      if (!window.confirm(`You are signed in as ${user.role === 'employer' ? 'an employer' : 'an admin'}. Sign out and continue as a candidate to apply for this job?`)) return;
+      if (!(await confirmDialog(`You are signed in as ${user.role === 'employer' ? 'an employer' : 'an admin'}. Sign out and continue as a candidate to apply for this job?`, { title: 'Switch account', confirmLabel: 'Sign out and apply' }))) return;
       await logout();
       void navigate({ to: '/login', search: { redirect: target } });
       return;

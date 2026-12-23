@@ -1,4 +1,5 @@
 // src/components/ui/ai-interviews/ai-interview-editor.tsx
+import { confirmDialog } from '@/store/dialogStore';
 import { useEffect, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowDown, ArrowLeft, ArrowUp, Copy, ExternalLink, Mail, Pencil, Plus, Trash2, Upload } from 'lucide-react';
@@ -109,7 +110,8 @@ function QuestionsTab({ interview }: { interview: AiInterview }) {
                   <Btn v="ghost" sz="sm" disabled={i === questions.length - 1 || reorder.isPending} onClick={() => move(i, 1)} aria-label="Move down" icon={<ArrowDown size={14} />} />
                   <Btn v="ghost" sz="sm" onClick={() => setEditing(q)} aria-label="Edit" icon={<Pencil size={14} />} />
                   <Btn v="ghost" sz="sm" loading={del.isPending && del.variables === q.id} aria-label="Delete" icon={<Trash2 size={14} />}
-                    onClick={() => window.confirm('Delete this question?') && del.mutateAsync(q.id).catch((e) => setError(apiErrorMessage(e)))} />
+                    onClick={() => void confirmDialog('Delete this question?', { title: 'Delete question', confirmLabel: 'Delete', danger: true })
+                      .then((ok) => ok && del.mutateAsync(q.id).catch((e) => setError(apiErrorMessage(e))))} />
                 </div>
               </div>
             </Card>
@@ -253,7 +255,8 @@ function CandidatesTab({ interviewId }: { interviewId: string }) {
                 {c.inviteToken && <Btn v="outline" sz="sm" icon={<Copy size={13} />}
                   onClick={async () => setMsg({ ok: true, text: (await copyText(inviteUrl(c.inviteToken!))) ? `Invite link for ${c.name} copied.` : inviteUrl(c.inviteToken!) })}>Copy link</Btn>}
                 <Btn v="ghost" sz="sm" aria-label="Remove" icon={<Trash2 size={14} />} loading={del.isPending && del.variables?.[0] === c.id}
-                  onClick={() => window.confirm(`Remove ${c.name}?`) && del.mutateAsync([c.id])} />
+                  onClick={() => void confirmDialog(`Remove ${c.name}?`, { title: 'Remove candidate', confirmLabel: 'Remove', danger: true })
+                    .then((ok) => ok && del.mutateAsync([c.id]))} />
               </div>
             </Card>
           ))}
@@ -336,7 +339,8 @@ export function AiInterviewEditor({ id }: { id: string }) {
             ? <Btn v="outline" loading={unpublish.isPending} onClick={() => unpublish.mutateAsync(id).catch(fail)}>Unpublish</Btn>
             : <Btn v="primary" loading={publish.isPending} disabled={!(interview.questions?.length)} onClick={() => publish.mutateAsync(id).then(() => setMsg({ ok: true, text: 'Published. Share the link with candidates.' })).catch(fail)}>Publish</Btn>}
           <Btn v="ghost" aria-label="Delete interview" icon={<Trash2 size={14} />} loading={remove.isPending}
-            onClick={() => window.confirm('Delete this interview and all its sessions?') && remove.mutateAsync([id]).then(() => navigate({ to: '/employer/ai/interviews' })).catch(fail)} />
+            onClick={() => void confirmDialog('Delete this interview and all its sessions?', { title: 'Delete interview', confirmLabel: 'Delete', danger: true })
+              .then((ok) => { if (ok) return remove.mutateAsync([id]).then(() => navigate({ to: '/employer/ai/interviews' })).catch(fail); })} />
         </div>
       </div>
       {msg && <div className="mb-4"><Alert v={msg.ok ? 'success' : 'error'}>{msg.text}</Alert></div>}

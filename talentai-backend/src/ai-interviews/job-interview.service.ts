@@ -63,9 +63,10 @@ export class JobInterviewService {
         description: generated?.description || `Screening interview for the ${job.title} position.`,
         objective: generated?.objective || `Assess the candidate's fit for ${job.title}.`,
         assessmentCriteria: criteria as Prisma.InputJsonValue,
-        mode: 'CHAT',
+        // Application interviews are voice interviews; chat stays enabled as a text fallback.
+        mode: 'VOICE',
         chatEnabled: true,
-        voiceEnabled: false,
+        voiceEnabled: true,
         requireInvite: true,
         isActive: true,
         publicSlug: null, // never listed as an open interview; candidates reach it only through their application

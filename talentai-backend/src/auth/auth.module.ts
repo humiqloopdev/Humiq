@@ -17,6 +17,8 @@ export class AuthModule implements NestModule {
       .exclude(
         { path: 'auth/candidate/signup', method: RequestMethod.POST },
         { path: 'auth/employer/signup', method: RequestMethod.POST },
+        { path: 'auth/password/reset', method: RequestMethod.POST },
+        { path: 'auth/password/reset/confirm', method: RequestMethod.POST },
       )
       .forRoutes({ path: 'auth/*', method: RequestMethod.ALL });
   }

@@ -1,4 +1,5 @@
 // src/components/ui/admin/admin-payroll.tsx
+import { confirmDialog, promptDialog } from '@/store/dialogStore';
 import { useState } from 'react';
 import { AlertTriangle, CreditCard, Send } from 'lucide-react';
 import { Alert, Badge, Btn, Card, DataTable, LoadingState, MetricCard } from '@/components/ui/common';
@@ -18,14 +19,18 @@ export function AdminPayroll() {
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
 
-  const runPayroll = () => {
-    if (!window.confirm('Release all processing payments? This is a simulated run, so no real money moves.')) return;
+  const runPayroll = async () => {
+    if (!(await confirmDialog('Release all processing payments? This is a simulated run, so no real money moves.', { title: 'Run payroll', confirmLabel: 'Run payroll' }))) return;
     run.mutateAsync().then((r) => { setError(''); setInfo(`Payroll run complete: ${r.payments} payment(s), net ${fmt(r.totalNet)} (simulated).`); })
       .catch((e) => { setInfo(''); setError(apiErrorMessage(e)); });
   };
 
-  const handle = (id: string, resolution: 'refunded' | 'rejected') => {
-    const note = window.prompt(resolution === 'refunded' ? 'Refund this payment. Note (optional):' : 'Reject this dispute. Reason (optional):');
+  const handle = async (id: string, resolution: 'refunded' | 'rejected') => {
+    const note = await promptDialog(resolution === 'refunded' ? 'Refund this payment. Note (optional):' : 'Reject this dispute. Reason (optional):', {
+      title: resolution === 'refunded' ? 'Refund payment' : 'Reject dispute',
+      confirmLabel: resolution === 'refunded' ? 'Refund' : 'Reject',
+      danger: resolution === 'rejected',
+    });
     if (note === null) return;
     resolve.mutateAsync({ id, resolution, note: note || undefined }).then(() => setError('')).catch((e) => setError(apiErrorMessage(e)));
   };

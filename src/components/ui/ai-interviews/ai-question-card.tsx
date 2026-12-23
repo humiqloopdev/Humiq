@@ -1,5 +1,6 @@
 // src/components/ui/ai-interviews/ai-question-card.tsx
 // One question in the generator preview: read-only row with drag handle, or an inline editor.
+import { confirmDialog } from '@/store/dialogStore';
 import { useState, type HTMLAttributes } from 'react';
 import { Check, CircleDot, Code2, GripVertical, ListChecks, MessageSquare, Microscope, Pencil, PenLine, Plus, Trash2, X } from 'lucide-react';
 import { Badge, Btn, Input, Textarea } from '@/components/ui/common';
@@ -83,7 +84,7 @@ export function AiQuestionCard({ data, index, editing, onStartEdit, onSave, onCa
           <Switch checked={d.isRequired} onChange={(v) => set('isRequired', v)} label="Required" />
         </div>
         <div className="flex justify-between pt-1">
-          <Btn v="ghost" sz="sm" icon={<Trash2 size={14} />} onClick={() => window.confirm('Delete this question?') && onDelete()}>Delete</Btn>
+          <Btn v="ghost" sz="sm" icon={<Trash2 size={14} />} onClick={() => void confirmDialog('Delete this question?', { title: 'Delete question', confirmLabel: 'Delete', danger: true }).then((ok) => ok && onDelete())}>Delete</Btn>
           <div className="flex gap-2">
             <Btn v="outline" sz="sm" onClick={() => { setD(data); onCancel(); }}>Cancel</Btn>
             <Btn v="primary" sz="sm" icon={<Check size={14} />} disabled={!d.text.trim() || (isChoice(d.type) && options.filter((o) => o.trim()).length < 2)}

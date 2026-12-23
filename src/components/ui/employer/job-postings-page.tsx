@@ -1,4 +1,5 @@
 // src/components/ui/employer/job-postings-page.tsx
+import { confirmDialog } from '@/store/dialogStore';
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Briefcase, MapPin, Clock, DollarSign, Users, Eye, Pause, Play, Trash2, XCircle } from 'lucide-react';
@@ -21,8 +22,8 @@ export function JobPostingsPage() {
 
   const filtered = jobs.filter((j) => j.title.toLowerCase().includes(query.toLowerCase()) && (filter === 'all' || j.status === filter));
 
-  const run = (id: string, act: 'activate' | 'pause' | 'close' | 'delete', confirmText?: string) => {
-    if (confirmText && !window.confirm(confirmText)) return;
+  const run = async (id: string, act: 'activate' | 'pause' | 'close' | 'delete', confirmText?: string) => {
+    if (confirmText && !(await confirmDialog(confirmText, { title: act === 'delete' ? 'Delete job' : 'Confirm', confirmLabel: act === 'delete' ? 'Delete' : 'Confirm', danger: act === 'delete' }))) return;
     action.mutateAsync({ id, action: act }).then(() => setError('')).catch((e) => setError(apiErrorMessage(e)));
   };
 

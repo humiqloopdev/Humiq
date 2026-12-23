@@ -1,4 +1,5 @@
 // src/components/ui/candidate/interview-room.tsx
+import { confirmDialog } from '@/store/dialogStore';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import {
   ChevronLeft, ChevronRight, Clock, Code as CodeIcon, HelpCircle, MessageSquare, Mic, MicOff, PenLine, PhoneOff, SkipBack, SkipForward, Video, Volume2,
@@ -211,7 +212,7 @@ export function InterviewRoom({ sessionId, questions, title = 'AI Interview Asse
     stopListening();
     if (!(await saveCurrent())) return;
     const unanswered = questions.filter((x) => !valueOf(x.id)).length;
-    if (!force && unanswered > 0 && !window.confirm(`${unanswered} question${unanswered > 1 ? 's are' : ' is'} unanswered. Submit anyway?`)) return;
+    if (!force && unanswered > 0 && !(await confirmDialog(`${unanswered} question${unanswered > 1 ? 's are' : ' is'} unanswered. Submit anyway?`, { title: 'Submit interview', confirmLabel: 'Submit anyway' }))) return;
     try {
       onSummary(await end.mutateAsync());
     } catch (e) {

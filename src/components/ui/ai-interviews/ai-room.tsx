@@ -1,5 +1,6 @@
 // src/components/ui/ai-interviews/ai-room.tsx
 // Public (login-free) candidate experience: join screen + chat interview room.
+import { confirmDialog } from '@/store/dialogStore';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { CheckCircle2, Clock, Mic, MessageSquare, Send, Sparkles } from 'lucide-react';
@@ -329,7 +330,7 @@ export function AiRoom({ sessionId, preview }: { sessionId: string; preview?: bo
           <div className="font-display font-bold text-navy truncate">{session.interview.title}</div>
           <div className="text-xs text-gray-400">Question {Math.min(qIndex + 1, questions.length)} of {questions.length}{preview ? ' · Preview' : ''}</div>
         </div>
-        <Btn v="outline" sz="sm" onClick={() => window.confirm('End the interview now?') && void finish()}>End interview</Btn>
+        <Btn v="outline" sz="sm" onClick={() => void confirmDialog('End the interview now?', { title: 'End interview', confirmLabel: 'End interview', danger: true }).then((ok) => { if (ok) return finish(); })}>End interview</Btn>
       </header>
       <div className="h-1 bg-gray-100"><div className="h-1 bg-green transition-all" style={{ width: `${(Math.min(qIndex, questions.length) / Math.max(1, questions.length)) * 100}%` }} /></div>
 

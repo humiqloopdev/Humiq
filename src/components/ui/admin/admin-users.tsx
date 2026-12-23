@@ -1,4 +1,5 @@
 // src/components/ui/admin/admin-users.tsx
+import { confirmDialog } from '@/store/dialogStore';
 import { useState } from 'react';
 import { Send } from 'lucide-react';
 import { Alert, Badge, Btn, Card, DataTable, LoadingState, SearchBar } from '@/components/ui/common';
@@ -23,9 +24,9 @@ export function AdminUsers() {
   const { data, isLoading, isError } = useAdminUsers(params);
   const setUserStatus = useSetUserStatus();
 
-  const toggle = (u: AdminUser) => {
+  const toggle = async (u: AdminUser) => {
     const next = u.status === 'suspended' ? 'active' : 'suspended';
-    if (next === 'suspended' && !window.confirm(`Suspend ${u.name}? They will be signed out immediately.`)) return;
+    if (next === 'suspended' && !(await confirmDialog(`Suspend ${u.name}? They will be signed out immediately.`, { title: 'Suspend user', confirmLabel: 'Suspend', danger: true }))) return;
     setUserStatus.mutateAsync({ id: u.id, status: next }).then(() => setError('')).catch((e) => setError(apiErrorMessage(e)));
   };
 

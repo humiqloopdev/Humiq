@@ -1,4 +1,5 @@
 // src/components/ui/admin/admin-interview-config.tsx
+import { promptDialog } from '@/store/dialogStore';
 import { useState } from 'react';
 import { Circle } from 'lucide-react';
 import { Alert, Btn, Card, LoadingState } from '@/components/ui/common';
@@ -19,8 +20,8 @@ export function AdminInterviewConfig() {
   const [error, setError] = useState('');
 
   const set = <K extends keyof InterviewConfig>(k: K, v: InterviewConfig[K]) => setForm((f) => (f ? { ...f, [k]: v } : f));
-  const handle = (id: string, resolution: 'resolved' | 'dismissed') => {
-    const note = window.prompt(resolution === 'resolved' ? 'What action was taken? (optional)' : 'Why is this being dismissed? (optional)');
+  const handle = async (id: string, resolution: 'resolved' | 'dismissed') => {
+    const note = await promptDialog(resolution === 'resolved' ? 'What action was taken? (optional)' : 'Why is this being dismissed? (optional)', { title: resolution === 'resolved' ? 'Resolve flag' : 'Dismiss flag' });
     if (note === null) return;
     resolve.mutateAsync({ id, resolution, note: note || undefined }).then(() => setError('')).catch((e) => setError(apiErrorMessage(e)));
   };

@@ -1,5 +1,6 @@
 // src/components/ui/ai-interviews/ai-voice-room.tsx
 // Voice interview: speaks with the AI interviewer through the relay servers in talentai-backend/voice-relay.
+import { confirmDialog } from '@/store/dialogStore';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Clock, Loader2, Mic, MicOff, PanelRightClose, PanelRightOpen, PhoneOff } from 'lucide-react';
 import { Alert, Btn } from '@/components/ui/common';
@@ -255,7 +256,7 @@ export function AiVoiceRoom({ session, preview, onDone }: { session: RoomSession
           <ToolBtn label="Next" disabled={!voice.isConnected || voice.currentQuestionIndex >= voice.totalQuestions - 1 || voice.isTransitioning}
             onClick={() => void voice.nextQuestion()}><ChevronRight size={18} /></ToolBtn>
           <ToolBtn label="End" danger disabled={!voice.isConnected || ending}
-            onClick={() => window.confirm('End the interview now?') && void finish()}><PhoneOff size={18} /></ToolBtn>
+            onClick={() => void confirmDialog('End the interview now?', { title: 'End interview', confirmLabel: 'End interview', danger: true }).then((ok) => { if (ok) return finish(); })}><PhoneOff size={18} /></ToolBtn>
         </div>
         {voice.isConnected && (
           <span className="absolute right-6 flex items-center gap-1.5 text-xs text-gray-600 bg-gray-100 rounded-md px-3 py-1.5">

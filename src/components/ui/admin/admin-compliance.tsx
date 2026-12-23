@@ -1,4 +1,5 @@
 // src/components/ui/admin/admin-compliance.tsx
+import { confirmDialog } from '@/store/dialogStore';
 import { useState } from 'react';
 import { CheckCircle2, ClipboardList, Trash2 } from 'lucide-react';
 import { Alert, Badge, Btn, Card, DataTable, LoadingState, MetricCard } from '@/components/ui/common';
@@ -13,8 +14,8 @@ export function AdminCompliance() {
   const erasure = useProcessDeletion();
   const [error, setError] = useState('');
 
-  const erase = (d: AdminDeletion) => {
-    if (!window.confirm(`Anonymise ${d.name} (${d.email})? Their name, email and profile will be wiped and the account disabled. This cannot be undone. Payments and contracts are kept for accounting.`)) return;
+  const erase = async (d: AdminDeletion) => {
+    if (!(await confirmDialog(`Anonymise ${d.name} (${d.email})? Their name, email and profile will be wiped and the account disabled. This cannot be undone. Payments and contracts are kept for accounting.`, { title: 'Anonymise account', confirmLabel: 'Anonymise', danger: true }))) return;
     erasure.mutateAsync(d.id).then(() => setError('')).catch((e) => setError(apiErrorMessage(e)));
   };
 

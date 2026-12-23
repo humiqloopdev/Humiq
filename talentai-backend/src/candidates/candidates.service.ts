@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { existsSync } from 'fs';
+import { resolve } from 'path';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { AiService } from '../ai/ai.service';
 import { OnboardingStep1Dto } from './dto/onboarding-step1.dto';
@@ -24,6 +26,15 @@ export class CandidatesService {
     const profile = await this.prisma.candidateProfile.findUnique({ where: { userId } });
     if (!profile) throw new NotFoundException('Candidate profile not found');
     return profile;
+  }
+
+  /** Absolute path of the candidate's own resume file, so they can open it in the browser. */
+  async resumeFile(userId: string) {
+    const profile = await this.profileFor(userId);
+    if (!profile.resumeUrl) throw new NotFoundException('No resume uploaded');
+    const path = resolve(profile.resumeUrl);
+    if (!existsSync(path)) throw new NotFoundException('The resume file is no longer available');
+    return path;
   }
 
   async saveStep1(userId: string, dto: OnboardingStep1Dto) {

@@ -1,4 +1,5 @@
 // src/components/ui/ai-interviews/ai-sessions-page.tsx
+import { confirmDialog } from '@/store/dialogStore';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
@@ -240,8 +241,8 @@ export function AiSessionsPage() {
         </div>
         {selected.length > 0 && (
           <Btn v="outline" icon={<Trash2 size={14} />} loading={remove.isPending}
-            onClick={() => window.confirm(`Delete ${selected.length} session(s)?`) &&
-              remove.mutateAsync(selected).then(() => setSelected([])).catch((e) => setMsg({ ok: false, text: apiErrorMessage(e) }))}>
+            onClick={() => void confirmDialog(`Delete ${selected.length} session(s)?`, { title: 'Delete sessions', confirmLabel: 'Delete', danger: true })
+              .then((ok) => { if (ok) return remove.mutateAsync(selected).then(() => setSelected([])).catch((e) => setMsg({ ok: false, text: apiErrorMessage(e) })); })}>
             Delete {selected.length}
           </Btn>
         )}

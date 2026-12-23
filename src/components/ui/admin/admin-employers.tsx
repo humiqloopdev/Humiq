@@ -1,4 +1,5 @@
 // src/components/ui/admin/admin-employers.tsx
+import { promptDialog } from '@/store/dialogStore';
 import { useState } from 'react';
 import { Alert, Badge, Btn, Card, DataTable, LoadingState } from '@/components/ui/common';
 import { AdminShell } from '@/components/ui/layout';
@@ -17,8 +18,8 @@ export function AdminEmployers() {
   const setPlan = useSetEmployerPlan();
 
   const run = (p: Promise<unknown>) => p.then(() => setError('')).catch((e) => setError(apiErrorMessage(e)));
-  const reject = (e: AdminEmployer) => {
-    const notes = window.prompt(`Why is ${e.name} being rejected? (shown in the audit trail)`);
+  const reject = async (e: AdminEmployer) => {
+    const notes = await promptDialog(`Why is ${e.name} being rejected? (shown in the audit trail)`, { title: 'Reject employer', confirmLabel: 'Reject', danger: true });
     if (notes === null) return;
     run(setKyc.mutateAsync({ id: e.id, status: 'rejected', notes: notes || undefined }));
   };

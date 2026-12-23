@@ -1,4 +1,5 @@
 // src/components/ui/ai-interviews/ai-interviews-page.tsx
+import { confirmDialog } from '@/store/dialogStore';
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Copy, FilePlus2, Link2, Mic, MessageSquare, Plus, Sparkles, Trash2, Users, Video } from 'lucide-react';
@@ -119,8 +120,8 @@ export function AiInterviewsPage() {
         <Btn v="outline" icon={<FilePlus2 size={14} />} onClick={() => setShowNew(true)}>Use a template</Btn>
         {selected.length > 0 && (
           <Btn v="outline" icon={<Trash2 size={14} />} loading={remove.isPending}
-            onClick={() => window.confirm(`Delete ${selected.length} interview(s) and all their sessions?`) &&
-              remove.mutateAsync(selected).then(() => setSelected([])).catch((e) => setErr(apiErrorMessage(e)))}>
+            onClick={() => void confirmDialog(`Delete ${selected.length} interview(s) and all their sessions?`, { title: 'Delete interviews', confirmLabel: 'Delete', danger: true })
+              .then((ok) => { if (ok) return remove.mutateAsync(selected).then(() => setSelected([])).catch((e) => setErr(apiErrorMessage(e))); })}>
             Delete {selected.length}
           </Btn>
         )}
